@@ -240,11 +240,23 @@ function soigner(partie, token) {
   return true;
 }
 
+// Toute mort passe par ici : si le Nécromancien meurt, sa Succube reprend aussitôt son rôle.
+function mourir(partie, x) {
+  x.vivant = false;
+  if (x.role === 'necromancien') {
+    const succube = partie.joueurs.find((y) => y.vivant && y.role === 'fille-de-joie' && y.etat === 'infecte');
+    if (succube) {
+      succube.role = 'necromancien';
+      partie.jeu.eclipse = true;
+    }
+  }
+}
+
 function tuer(partie, token, cause, { ignorerGarde = false } = {}) {
   const x = j(partie, token);
   if (!x || !x.vivant) return false;
   if (!ignorerGarde && proteger(partie, token, 'mort')) return false;
-  x.vivant = false;
+  mourir(partie, x);
   partie.jeu.ctx.morts.push({ token, cause });
   return true;
 }
@@ -293,7 +305,7 @@ export function repondre(partie, token, reponse = {}) {
     if (e.type === 'departage') condamner(partie, choix[0]);
     else if (e.type === 'emporte') {
       const x = j(partie, choix[0]);
-      x.vivant = false;
+      mourir(partie, x);
       annoncer(partie, `${j(partie, token).nom} emporte ${x.nom} dans la tombe.`);
       apresMorts(partie, [{ token: choix[0], cause: 'emporte' }]);
     } else if (e.type === 'succession') {
@@ -433,7 +445,7 @@ function preparerMatin(partie) {
   if (jeu.ermite) {
     const er = j(partie, jeu.ermite.token);
     if (er && er.vivant && er.etat === 'folie' && jeu.ermite.nuitsAgi >= 2) {
-      er.vivant = false;
+      mourir(partie, er);
       ctx.morts.push({ token: er.token, cause: 'epuisement' });
     }
   }
@@ -468,18 +480,15 @@ function apresMorts(partie, morts) {
         if (cibles.length) urgentes.push({ type: 'emporte', acteurs: [x.token], cibles, voix: `${x.nom}, Fanatique, emporte quelqu'un dans la tombe.`, consigne: 'Choisis le joueur que tu emportes dans la tombe.' });
       }
     }
-    if (x.role === 'necromancien') {
-      const succube = partie.joueurs.find((y) => y.vivant && y.role === 'fille-de-joie' && y.etat === 'infecte');
-      if (succube) {
-        succube.role = 'necromancien';
-        annoncer(partie, 'Une mystérieuse éclipse vous plonge subitement dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien transmet tous ses pouvoirs à sa Succube avant de rendre son dernier soupir.');
-      }
-    }
     if (jeu.maire === x.token) {
       const cibles = vivants(partie).map((y) => y.token);
       jeu.maire = null;
       if (cibles.length) urgentes.push({ type: 'succession', acteurs: [x.token], cibles, voix: `${x.nom} était le Maire. Il désigne son successeur.`, consigne: 'Désigne ton successeur au poste de Maire.' });
     }
+  }
+  if (jeu.eclipse) {
+    jeu.eclipse = false;
+    annoncer(partie, 'Une mystérieuse éclipse vous plonge subitement dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien transmet tous ses pouvoirs à sa Succube avant de rendre son dernier soupir.');
   }
   jeu.file.unshift(...urgentes);
 }
@@ -557,10 +566,11 @@ function condamner(partie, token) {
 
 function executer(partie, servanteUtilisee) {
   const jeu = partie.jeu;
+  if (!jeu.condamne) return;
   const x = j(partie, jeu.condamne);
   jeu.condamne = null;
   jeu.annonces = [];
-  x.vivant = false;
+  mourir(partie, x);
   if (servanteUtilisee) {
     const servante = vivantAvecRole(partie, 'servante');
     annoncer(partie, `${servante.nom} se dévoile : c'était la Servante ! Elle reprend le rôle de ${x.nom}, qui meurt sans révéler sa carte.`);
@@ -605,7 +615,8 @@ function suivante(partie) {
   if (precedente && precedente.type === 'servante') {
     executer(partie, !!precedente.utilisee);
   }
-  if (verifierVictoire(partie)) {
+  const pendantLaNuit = jeu.file.some((it) => it.type === 'matin');
+  if (!pendantLaNuit && verifierVictoire(partie)) {
     jeu.file = [];
     jeu.courant = nouvelleEtape(jeu, { type: 'fin', acteurs: [], vainqueur: jeu.vainqueur, voix: jeu.vainqueur === 'village' ? 'Le Nécromancien est mort. Le village a gagné !' : 'Tout le village est infecté. Le Nécromancien a gagné !' });
     partie.joueurs.forEach((x) => { x.revele = true; });

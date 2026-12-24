@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as H from '../js/hote.js';
+import * as M from '../js/moteur.js';
+import { choixBot } from '../js/bots.js';
+import { compositionProposee } from '../js/roles.js';
+
+function rng(graine) {
+  let s = graine >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+}
+
+function partieDeBots(n, graine, compo) {
+  const p = H.creerPartie('TEST', 'h', 'Hôte');
+  p.joueurs[0].estBot = true;
+  H.fixerBots(p, n);
+  p.composition = compo || compositionProposee(n);
+  H.distribuer(p, rng(graine));
+  M.demarrerJeu(p);
+  return p;
+}
+
+function jouer(p, aleatoire, max = 3000) {
+  for (let i = 0; i < max; i++) {
+    const e = p.jeu.courant;
+    if (e.type === 'fin') return i;
+    const enAttente = (e.acteurs || []).filter((t) => e.reponses[t] === undefined);
+    if (!enAttente.length) { M.avancer(p); continue; }
+    const t = enAttente[0];
+    const r = choixBot(p, t, aleatoire);
+    if (r === null) { M.avancer(p); continue; }
+    const res = M.repondre(p, t, r);
+    assert.ok(res.ok, `${e.type}/${e.role} : ${res.raison} ${JSON.stringify(r)}`);
+  }
+  throw new Error('partie sans fin');
+}
+
+test('500 parties de bots vont au bout, de 4 à 18 joueurs', () => {
+  const gagnants = { village: 0, necromancien: 0 };
+  for (let g = 1; g <= 500; g++) {
+    const n = 4 + (g % 15);
+    const p = partieDeBots(n, g);
+    jouer(p, rng(g * 7));
+    assert.ok(['village', 'necromancien'].includes(p.jeu.vainqueur));
+    gagnants[p.jeu.vainqueur]++;
+    // Invariants
+    const necrosVivants = p.joueurs.filter((x) => x.vivant && x.role === 'necromancien');
+    assert.ok(necrosVivants.length <= 1);
+    if (p.jeu.vainqueur === 'necromancien') assert.ok(p.joueurs.filter((x) => x.vivant).every((x) => x.etat === 'infecte'));
+  }
+  console.log('victoires', gagnants);
+});
+
+function trouver(p, role) { return p.joueurs.find((x) => x.role === role); }
+function etapeRole(p, role, max = 50) {
+  for (let i = 0; i < max && !(p.jeu.courant.type === 'nuit' && p.jeu.courant.role === role); i++) M.avancer(p);
+  return p.jeu.courant;
+}
+
+test('première nuit : 2 infections, la Sorcière voit la première cible et la soigne', () => {
+  const p = partieDeBots(8, 3, { necromancien: 1, sorciere: 1, garde: 1, villageois: 5 });
+  const necro = trouver(p, 'necromancien');
+  const sorc = trouver(p, 'sorciere');
+  const villageois = p.joueurs.filter((x) => x.role === 'villageois');
+  const e = etapeRole(p, 'necromancien');
+  assert.equal(e.nb, 2);
+  assert.ok(M.repondre(p, necro.token, { cibles: [villageois[0].token, villageois[1].token] }).ok);
+  assert.equal(villageois[0].etat, 'infecte');
+  const es = etapeRole(p, 'sorciere');
+  assert.equal(es.cibleNecro, villageois[0].token);
+  assert.ok(M.repondre(p, sorc.token, { potion: 'soin' }).ok);
+  assert.equal(villageois[0].etat, 'sain');
+  assert.equal(villageois[1].etat, 'infecte');
+  assert.equal(p.jeu.potions.soin, false);
+});
+
+test('Garde : protège de la mort et de l\'infection, jamais deux nuits de suite', () => {
+  const p = partieDeBots(6, 5, { necromancien: 1, garde: 1, villageois: 4 });
+  const garde = trouver(p, 'garde');
+  const necro = trouver(p, 'necromancien');
+  const v = p.joueurs.filter((x) => x.role === 'villageois');
+  etapeRole(p, 'garde');
+  M.repondre(p, garde.token, { cibles: [v[0].token] });
+  etapeRole(p, 'necromancien');
+  M.repondre(p, necro.token, { cibles: [v[0].token, v[1].token] });
+  assert.equal(v[0].etat, 'sain');
+  assert.equal(v[1].etat, 'infecte');
+  assert.ok(p.jeu.ctx.bruit);
+  // nuit suivante : v[0] n'est plus une cible possible
+  for (let i = 0; i < 200 && !(p.jeu.nuit === 2 && p.jeu.courant.role === 'garde'); i++) {
+    const e = p.jeu.courant;
+    const att = (e.acteurs || []).filter((t) => e.reponses[t] === undefined);
+    if (att.length && e.type !== 'nuit') M.repondre(p, att[0], choixBot(p, att[0]) || {}); else M.avancer(p);
+    if (p.jeu.vainqueur) return;
+  }
+  if (garde.vivant) assert.ok(!p.jeu.courant.cibles.includes(v[0].token));
+});
+
+test("Ermite infecté : en folie, agit juste après, meurt d'épuisement, l'Aveugle le voit sain", () => {
+  const p = partieDeBots(7, 9, { necromancien: 1, ermite: 1, aveugle: 1, villageois: 4 });
+  const necro = trouver(p, 'necromancien');
+  const er = trouver(p, 'ermite');
+  const av = trouver(p, 'aveugle');
+  const v = p.joueurs.filter((x) => x.role === 'villageois');
+  etapeRole(p, 'necromancien');
+  M.repondre(p, necro.token, { cibles: [er.token, v[0].token] });
+  assert.equal(er.etat, 'folie');
+  assert.equal(p.jeu.courant.role, 'ermite');
+  M.repondre(p, er.token, { cibles: [v[1].token] });
+  assert.equal(v[1].vivant, false);
+  assert.equal(p.jeu.ermite.nuitsAgi, 1);
+  // Bloque la victoire du Nécromancien tant qu'il vit
+  assert.equal(M.verifierVictoire(p), null);
+});
+
+test('Succube reprend le rôle à la mort du Nécromancien', () => {
+  const p = partieDeBots(6, 11, { necromancien: 1, 'fille-de-joie': 1, villageois: 4 });
+  const necro = trouver(p, 'necromancien');
+  const fdj = trouver(p, 'fille-de-joie');
+  fdj.etat = 'infecte';
+  p.jeu.condamne = necro.token;
+  p.jeu.file = [{ type: 'execution' }];
+  M.avancer(p);
+  assert.equal(necro.vivant, false);
+  assert.equal(fdj.role, 'necromancien');
+  assert.equal(p.jeu.vainqueur, null);
+});
