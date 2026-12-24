@@ -1,0 +1,150 @@
+:root {
+  --fond: #14100d;
+  --panneau: #221a15;
+  --bord: #3a2c22;
+  --texte: #f3e6d6;
+  --doux: #b8a38e;
+  --parchemin: #e09a5c;
+  --sang: #a8191c;
+  --sang-clair: #c8282b;
+  --vert: #3f7a2a;
+  --rayon: 14px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--fond);
+  color: var(--texte);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+}
+
+#app {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
+}
+
+h1, h2 { font-family: Georgia, "Times New Roman", serif; font-weight: normal; margin: 0 0 12px; }
+h1 { font-size: 1.7rem; text-align: center; color: var(--parchemin); }
+h2 { font-size: 1.25rem; display: flex; align-items: center; gap: 8px; }
+h2 small { color: var(--doux); font-size: 0.85em; }
+
+.titre { text-align: center; margin: 8px 0 20px; }
+.titre-img { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; border: 3px solid var(--sang); }
+
+.panneau {
+  background: var(--panneau);
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon);
+  padding: 16px;
+  margin-bottom: 14px;
+}
+.centre { text-align: center; }
+
+label { display: block; color: var(--doux); margin-bottom: 6px; font-size: 0.95rem; }
+input {
+  width: 100%;
+  font: inherit;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--bord);
+  background: var(--fond);
+  color: var(--texte);
+}
+input:focus { outline: 2px solid var(--parchemin); outline-offset: 1px; }
+.champ-code { text-transform: uppercase; letter-spacing: 0.3em; font-weight: bold; text-align: center; }
+
+.ligne { display: flex; gap: 10px; }
+.ligne input { flex: 1; min-width: 0; }
+.ligne .btn { width: auto; margin: 0; }
+
+.btn {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-weight: 600;
+  padding: 13px 16px;
+  margin: 8px 0 0;
+  border-radius: 10px;
+  border: none;
+  background: var(--sang);
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.btn:active { background: var(--sang-clair); }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.btn.secondaire { background: transparent; border: 1px solid var(--parchemin); color: var(--parchemin); }
+.btn.danger { background: transparent; border: 1px solid #6d3434; color: #d07a7a; }
+
+.mini {
+  font: inherit;
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--bord);
+  background: var(--fond);
+  color: var(--texte);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mini:disabled { opacity: 0.3; }
+
+.alerte { background: #3a1414; border: 1px solid var(--sang); color: #ffd6d6; padding: 10px 14px; border-radius: 10px; }
+.bandeau { text-align: center; color: var(--parchemin); margin: 0 0 12px; }
+.bandeau.discret { color: var(--doux); font-size: 0.85rem; }
+.note { color: var(--doux); font-size: 0.92rem; }
+.consigne { color: var(--doux); margin: 0 0 8px; }
+
+.code { font-size: 3rem; font-weight: 800; letter-spacing: 0.25em; margin: 0 0 8px; color: var(--parchemin); padding-left: 0.25em; }
+.code-inline { letter-spacing: 0.15em; color: var(--parchemin); }
+.qr { background: #fff; border-radius: 12px; padding: 8px; width: min(240px, 70vw); margin: 0 auto 8px; }
+.qr svg { display: block; width: 100%; height: auto; }
+
+.compteur { font-family: system-ui, sans-serif; font-size: 0.85rem; background: var(--bord); border-radius: 999px; padding: 2px 10px; }
+.compteur.ok { background: var(--vert); }
+
+.joueurs, .roles { list-style: none; margin: 0; padding: 0; }
+.joueurs li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--bord); }
+.joueurs li:last-child { border-bottom: none; }
+.joueurs .nom { flex: 1; }
+.pastille { width: 10px; height: 10px; border-radius: 50%; background: #6b5a4c; flex: none; }
+.pastille.ok { background: #5cc85c; }
+.etiquette { font-size: 0.75rem; color: var(--parchemin); border: 1px solid var(--parchemin); border-radius: 999px; padding: 1px 8px; }
+
+.roles { margin-top: 10px; }
+.roles li { display: flex; align-items: center; gap: 10px; padding: 6px 0; opacity: 0.6; }
+.roles li.actif { opacity: 1; }
+.roles img { width: 44px; height: 44px; border-radius: 8px; flex: none; }
+.roles .nom { flex: 1; }
+.reglage { display: flex; align-items: center; gap: 8px; }
+.nombre { min-width: 1.5em; text-align: center; font-weight: bold; }
+
+/* Carte : le recto n'apparaît que tant que le doigt reste appuyé. */
+.carte {
+  position: relative;
+  width: min(300px, 78vw);
+  aspect-ratio: 1;
+  margin: 8px auto 12px;
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.carte .face { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; -webkit-touch-callout: none; }
+.carte .recto { opacity: 0; }
+.carte.revelee .recto { opacity: 1; }
+
+.description { visibility: hidden; text-align: left; }
+.description.visible { visibility: visible; }
+.description h2 { justify-content: center; }
+.classe { color: var(--parchemin); text-align: center; margin-top: -6px; }

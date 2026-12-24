@@ -1,0 +1,550 @@
+import qrcode from '../vendor/qrcode.mjs';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js';
+import * as H from './hote.js';
+
+const $app = document.getElementById('app');
+
+// ---------- Mémoire locale du téléphone ----------
+
+const stockage = {
+  lire(cle) {
+    try { return JSON.parse(localStorage.getItem(cle)); } catch { return null; }
+  },
+  ecrire(cle, valeur) {
+    try { localStorage.setItem(cle, JSON.stringify(valeur)); } catch { /* navigation privée */ }
+  },
+  effacer(cle) {
+    try { localStorage.removeItem(cle); } catch { /* idem */ }
+  },
+};
+
+function monToken() {
+  let t = stockage.lire('necro-token');
+  if (!t) {
+    t = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now());
+    stockage.ecrire('necro-token', t);
+  }
+  return t;
+}
+
+const TOKEN = monToken();
+const codeDansLien = (new URLSearchParams(location.search).get('partie') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+
+// ---------- État de l'interface ----------
+
+const ui = {
+  ecran: 'accueil', // 'accueil' | 'hote' | 'joueur'
+  erreur: null,
+  info: null,
+  // hôte
+  partie: null,
+  serveur: null,
+  serveurPret: false,
+  connexions: new Map(), // token -> conn
+  // joueur
+  lien: null,
+  vue: null,
+  connecte: false,
+};
+
+// ---------- Outils ----------
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function lienPartie(code) {
+  return `${location.origin}${location.pathname}?partie=${code}`;
+}
+
+function qrSvg(texte) {
+  const qr = qrcode(0, 'M');
+  qr.addData(texte);
+  qr.make();
+  return qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+}
+
+let verrouEcran = null;
+async function garderEcranAllume() {
+  try {
+    if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+      verrouEcran = await navigator.wakeLock.request('screen');
+    }
+  } catch { /* refusé ou non pris en charge */ }
+}
+document.addEventListener('visibilitychange', () => {
+  if (ui.ecran === 'hote' && document.visibilityState === 'visible') garderEcranAllume();
+});
+
+// ---------- Hôte ----------
+
+function connectesHote() {
+  return new Set(ui.connexions.keys());
+}
+
+function sauverPartie() {
+  stockage.ecrire('necro-hote', ui.partie);
+}
+
+function diffuser() {
+  sauverPartie();
+  const connectes = connectesHote();
+  for (const [token, conn] of ui.connexions) {
+    if (conn.open) conn.send(H.vuePour(ui.partie, token, connectes));
+  }
+  render();
+}
+
+function lancerHote(partie, tentative = 0) {
+  ui.ecran = 'hote';
+  ui.partie = partie;
+  ui.erreur = null;
+  ui.serveurPret = false;
+  ui.connexions = new Map();
+  sauverPartie();
+  garderEcranAllume();
+  history.replaceState(null, '', location.pathname);
+
+  ui.serveur = demarrerHote(partie.code, {
+    ouvert() {
+      ui.serveurPret = true;
+      render();
+    },
+    message(conn, data) {
+      if (!data || typeof data !== 'object') return;
+      if (data.t === 'entrer') {
+        const r = H.accueillir(ui.partie, String(data.token || ''), String(data.nom || ''));
+        if (!r.ok) {
+          conn.send({ t: 'refus', raison: r.raison });
+          setTimeout(() => conn.close(), 500);
+          return;
+        }
+        const ancienne = ui.connexions.get(data.token);
+        if (ancienne && ancienne !== conn) ancienne.close();
+        conn.metadata = { token: data.token };
+        ui.connexions.set(data.token, conn);
+        diffuser();
+      }
+    },
+    deconnexion(conn) {
+      const token = conn.metadata && conn.metadata.token;
+      if (token && ui.connexions.get(token) === conn) {
+        ui.connexions.delete(token);
+        diffuser();
+      }
+    },
+    erreur(err) {
+      if (err && err.type === 'unavailable-id' && tentative < 6) {
+        // Après un rechargement, le serveur de mise en relation garde l'ancien code réservé quelques secondes.
+        ui.serveur.fermer();
+        setTimeout(() => ui.ecran === 'hote' && lancerHote(ui.partie, tentative + 1), 2500);
+        return;
+      }
+      if (err && err.type === 'unavailable-id') {
+        ui.erreur = `Le code ${partie.code} est déjà utilisé, sans doute par un autre onglet. Ferme-le, ou crée une nouvelle partie.`;
+      } else if (err && (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error')) {
+        ui.erreur = 'Connexion au serveur de mise en relation impossible. Vérifie ta connexion internet.';
+        ui.serveurPret = false;
+      } else {
+        return; // erreurs liées à un seul joueur : sans importance pour l'hôte
+      }
+      render();
+    },
+  });
+  render();
+}
+
+function quitterHote() {
+  if (ui.serveur) ui.serveur.fermer();
+  ui.serveur = null;
+  ui.partie = null;
+  stockage.effacer('necro-hote');
+  ui.ecran = 'accueil';
+  render();
+}
+
+// ---------- Joueur ----------
+
+function lancerJoueur(code, nom) {
+  ui.ecran = 'joueur';
+  ui.erreur = null;
+  ui.vue = null;
+  ui.connecte = false;
+  stockage.ecrire('necro-rejoint', { code, nom });
+  history.replaceState(null, '', `${location.pathname}?partie=${code}`);
+
+  ui.lien = rejoindre(code, {
+    connecte() {
+      ui.connecte = true;
+      ui.erreur = null;
+      ui.lien.envoyer({ t: 'entrer', token: TOKEN, nom });
+      render();
+    },
+    message(data) {
+      if (!data || typeof data !== 'object') return;
+      if (data.t === 'etat') {
+        ui.vue = data;
+        render();
+      } else if (data.t === 'refus') {
+        ui.lien.fermer();
+        ui.lien = null;
+        stockage.effacer('necro-rejoint');
+        ui.ecran = 'accueil';
+        ui.erreur = data.raison;
+        render();
+      }
+    },
+    perdu() {
+      ui.connecte = false;
+      render();
+    },
+    erreur(err) {
+      if (err && err.type === 'peer-unavailable') {
+        ui.erreur = `Aucune partie ${code} trouvée pour l'instant. Vérifie le code ; je réessaie toutes les 2 secondes.`;
+      } else if (err && (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error')) {
+        ui.erreur = 'Connexion impossible. Vérifie ta connexion internet.';
+      }
+      ui.connecte = false;
+      render();
+    },
+  });
+  render();
+}
+
+function quitterJoueur() {
+  if (ui.lien) ui.lien.fermer();
+  ui.lien = null;
+  ui.vue = null;
+  stockage.effacer('necro-rejoint');
+  ui.ecran = 'accueil';
+  history.replaceState(null, '', location.pathname);
+  render();
+}
+
+// ---------- Vues ----------
+
+function vueAccueil() {
+  const prenom = stockage.lire('necro-prenom') || '';
+  const hoteSauve = stockage.lire('necro-hote');
+  const rejoint = stockage.lire('necro-rejoint');
+  const reprise = [];
+  if (hoteSauve && hoteSauve.code) {
+    reprise.push(`<button class="btn secondaire" data-action="reprendre-hote">Reprendre ma partie ${esc(hoteSauve.code)} (hôte)</button>`);
+  }
+  if (rejoint && rejoint.code && !codeDansLien) {
+    reprise.push(`<button class="btn secondaire" data-action="reprendre-joueur">Revenir dans la partie ${esc(rejoint.code)}</button>`);
+  }
+
+  return `
+    <header class="titre">
+      <img src="cartes/necromancien.webp" alt="" class="titre-img" draggable="false">
+      <h1>L'éveil du Nécromancien</h1>
+    </header>
+    ${ui.erreur ? `<p class="alerte">${esc(ui.erreur)}</p>` : ''}
+    <section class="panneau">
+      <label for="prenom">Ton prénom</label>
+      <input id="prenom" maxlength="20" autocomplete="given-name" value="${esc(prenom)}" placeholder="Ex. : Ben">
+    </section>
+    ${codeDansLien ? `
+      <section class="panneau">
+        <p>Tu es invité dans la partie <strong class="code-inline">${esc(codeDansLien)}</strong>.</p>
+        <button class="btn" data-action="rejoindre" data-code="${esc(codeDansLien)}">Rejoindre la partie</button>
+      </section>
+    ` : `
+      <section class="panneau">
+        <button class="btn" data-action="creer">Créer une partie</button>
+      </section>
+      <section class="panneau">
+        <label for="code">Rejoindre avec un code</label>
+        <div class="ligne">
+          <input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD" class="champ-code">
+          <button class="btn" data-action="rejoindre">Rejoindre</button>
+        </div>
+      </section>
+    `}
+    ${reprise.length ? `<section class="panneau">${reprise.join('')}</section>` : ''}
+  `;
+}
+
+function listeJoueurs(joueurs, { retirable = false } = {}) {
+  return `
+    <ul class="joueurs">
+      ${joueurs.map((j) => `
+        <li>
+          <span class="pastille ${j.connecte ? 'ok' : ''}" title="${j.connecte ? 'Connecté' : 'Déconnecté'}"></span>
+          <span class="nom">${esc(j.nom)}</span>
+          ${j.estHote ? '<span class="etiquette">hôte</span>' : ''}
+          ${retirable && !j.estHote ? `<button class="mini" data-action="retirer" data-token="${esc(j.token)}" aria-label="Retirer ${esc(j.nom)}">✕</button>` : ''}
+        </li>`).join('')}
+    </ul>
+  `;
+}
+
+function vueCarte(roleId, nom) {
+  const role = ROLE_PAR_ID[roleId];
+  return `
+    <section class="panneau centre">
+      <p class="consigne">Ta carte, ${esc(nom)}. <strong>Garde le doigt appuyé</strong> pour la voir, à l'abri des regards.</p>
+      <div class="carte" data-carte>
+        <img class="face verso" src="cartes/verso.webp" alt="Dos de carte" draggable="false">
+        <img class="face recto" src="${imageRole(roleId)}" alt="" draggable="false">
+      </div>
+      <div class="description" data-description>
+        <h2>${esc(role.nom)}${role.nomInfecte ? ` <small>/ ${esc(role.nomInfecte)}</small>` : ''}</h2>
+        <p class="classe">${esc(role.classe)}</p>
+        <p>${esc(role.pouvoir)}</p>
+      </div>
+    </section>
+  `;
+}
+
+function vueHote() {
+  const p = ui.partie;
+  const connectes = connectesHote();
+  const joueurs = p.joueurs.map((j) => ({ ...j, connecte: j.estHote || connectes.has(j.token) }));
+  const lien = lienPartie(p.code);
+
+  if (p.phase === 'cartes') {
+    const moi = p.joueurs.find((j) => j.estHote);
+    return `
+      ${bandeauHote()}
+      ${vueCarte(moi.role, moi.nom)}
+      <section class="panneau">
+        <h2>Joueurs</h2>
+        ${listeJoueurs(joueurs)}
+        <p class="note">La suite (la nuit, les votes, la voix du narrateur) arrivera avec l'étape 3.</p>
+        <button class="btn secondaire" data-action="retour-salon">Revenir au salon et redistribuer</button>
+      </section>
+    `;
+  }
+
+  const total = totalComposition(p.composition);
+  const probleme = H.problemeDistribution(p);
+  const avertissement = !probleme && p.joueurs.length < H.MIN_JOUEURS_CONSEILLE
+    ? `<p class="note">Moins de ${H.MIN_JOUEURS_CONSEILLE} joueurs : très bien pour tester, un peu juste pour jouer.</p>` : '';
+
+  return `
+    ${bandeauHote()}
+    <section class="panneau centre">
+      <p class="consigne">Code de la partie</p>
+      <p class="code">${esc(p.code)}</p>
+      <div class="qr">${qrSvg(lien)}</div>
+      <p class="note">Les joueurs scannent ce QR code, ou ouvrent l'app et tapent le code.</p>
+      <button class="btn secondaire" data-action="copier-lien">Copier le lien d'invitation</button>
+    </section>
+    <section class="panneau">
+      <h2>Joueurs <span class="compteur">${p.joueurs.length}</span></h2>
+      ${listeJoueurs(joueurs, { retirable: true })}
+    </section>
+    <section class="panneau">
+      <h2>Cartes en jeu <span class="compteur ${total === p.joueurs.length ? 'ok' : ''}">${total} / ${p.joueurs.length}</span></h2>
+      <button class="btn secondaire" data-action="proposer">Proposer une composition pour ${p.joueurs.length} joueurs</button>
+      <ul class="roles">
+        ${ROLES.map((r) => {
+          const n = p.composition[r.id] || 0;
+          return `
+            <li class="${n ? 'actif' : ''}">
+              <img src="${imageRole(r.id)}" alt="" draggable="false">
+              <span class="nom">${esc(r.nom)}</span>
+              <span class="reglage">
+                <button class="mini" data-action="moins" data-role="${r.id}" ${n === 0 ? 'disabled' : ''} aria-label="Retirer un ${esc(r.nom)}">−</button>
+                <span class="nombre">${n}</span>
+                <button class="mini" data-action="plus" data-role="${r.id}" ${r.unique && n >= 1 ? 'disabled' : ''} aria-label="Ajouter un ${esc(r.nom)}">+</button>
+              </span>
+            </li>`;
+        }).join('')}
+      </ul>
+      ${probleme ? `<p class="note">${esc(probleme)}</p>` : avertissement}
+      <button class="btn" data-action="distribuer" ${probleme ? 'disabled' : ''}>Distribuer les cartes</button>
+    </section>
+    <section class="panneau">
+      <button class="btn danger" data-action="fermer-partie">Fermer la partie</button>
+    </section>
+  `;
+}
+
+function bandeauHote() {
+  const etat = ui.erreur
+    ? `<p class="alerte">${esc(ui.erreur)}</p>`
+    : (ui.serveurPret ? '' : '<p class="bandeau">Ouverture de la partie…</p>');
+  return `${etat}<p class="bandeau discret">Garde cet écran ouvert : ton téléphone héberge la partie.</p>`;
+}
+
+function vueJoueur() {
+  const v = ui.vue;
+  const statut = ui.connecte ? '' : `<p class="bandeau">${ui.erreur ? esc(ui.erreur) : 'Connexion à la partie…'}</p>`;
+  if (!v) {
+    return `
+      ${statut}
+      <section class="panneau centre"><p>Connexion à la partie ${esc(stockage.lire('necro-rejoint')?.code || '')}…</p></section>
+      <section class="panneau"><button class="btn secondaire" data-action="quitter">Annuler</button></section>
+    `;
+  }
+  if (v.phase === 'cartes' && v.moi && v.moi.role) {
+    return `
+      ${statut}
+      ${vueCarte(v.moi.role, v.moi.nom)}
+      <section class="panneau">
+        <h2>Joueurs</h2>
+        ${listeJoueurs(v.joueurs)}
+      </section>
+    `;
+  }
+  return `
+    ${statut}
+    <section class="panneau centre">
+      <p class="consigne">Partie</p>
+      <p class="code">${esc(v.code)}</p>
+      <p>Bienvenue, <strong>${esc(v.moi?.nom)}</strong>. L'hôte va bientôt distribuer les cartes.</p>
+    </section>
+    <section class="panneau">
+      <h2>Joueurs <span class="compteur">${v.joueurs.length}</span></h2>
+      ${listeJoueurs(v.joueurs)}
+    </section>
+    <section class="panneau"><button class="btn secondaire" data-action="quitter">Quitter la partie</button></section>
+  `;
+}
+
+function render() {
+  if (ui.ecran === 'hote') $app.innerHTML = vueHote();
+  else if (ui.ecran === 'joueur') $app.innerHTML = vueJoueur();
+  else $app.innerHTML = vueAccueil();
+}
+
+// ---------- Actions ----------
+
+function lirePrenom() {
+  const champ = document.getElementById('prenom');
+  const nom = (champ ? champ.value : '').trim();
+  if (!nom) {
+    ui.erreur = "Indique d'abord ton prénom.";
+    render();
+    document.getElementById('prenom')?.focus();
+    return null;
+  }
+  stockage.ecrire('necro-prenom', nom);
+  return nom;
+}
+
+const actions = {
+  creer() {
+    const nom = lirePrenom();
+    if (!nom) return;
+    lancerHote(H.creerPartie(nouveauCode(), TOKEN, nom));
+  },
+  rejoindre(el) {
+    const nom = lirePrenom();
+    if (!nom) return;
+    const code = (el.dataset.code || document.getElementById('code')?.value || '')
+      .toUpperCase().replace(/[^A-Z]/g, '');
+    if (code.length !== 4) {
+      ui.erreur = 'Le code de la partie compte 4 lettres.';
+      render();
+      return;
+    }
+    lancerJoueur(code, nom);
+  },
+  'reprendre-hote'() {
+    const p = stockage.lire('necro-hote');
+    if (p) lancerHote(p);
+  },
+  'reprendre-joueur'() {
+    const r = stockage.lire('necro-rejoint');
+    if (r) lancerJoueur(r.code, r.nom);
+  },
+  quitter() {
+    quitterJoueur();
+  },
+  'fermer-partie'() {
+    if (ui.partie.joueurs.length > 1 && !confirm('Fermer la partie pour tout le monde ?')) return;
+    quitterHote();
+  },
+  retirer(el) {
+    const token = el.dataset.token;
+    const conn = ui.connexions.get(token);
+    if (conn) {
+      conn.send({ t: 'refus', raison: "L'hôte t'a retiré de la partie." });
+      setTimeout(() => conn.close(), 300);
+      ui.connexions.delete(token);
+    }
+    H.retirer(ui.partie, token);
+    diffuser();
+  },
+  plus(el) {
+    H.changerComposition(ui.partie, el.dataset.role, +1);
+    diffuser();
+  },
+  moins(el) {
+    H.changerComposition(ui.partie, el.dataset.role, -1);
+    diffuser();
+  },
+  proposer() {
+    ui.partie.composition = compositionProposee(ui.partie.joueurs.length);
+    diffuser();
+  },
+  distribuer() {
+    H.distribuer(ui.partie);
+    diffuser();
+  },
+  'retour-salon'() {
+    H.retourAuSalon(ui.partie);
+    diffuser();
+  },
+  async 'copier-lien'(el) {
+    const lien = lienPartie(ui.partie.code);
+    try {
+      if (navigator.share) await navigator.share({ title: "L'éveil du Nécromancien", url: lien });
+      else {
+        await navigator.clipboard.writeText(lien);
+        el.textContent = 'Lien copié !';
+      }
+    } catch { /* partage annulé */ }
+  },
+};
+
+$app.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-action]');
+  if (!el || el.disabled) return;
+  const action = actions[el.dataset.action];
+  if (action) action(el);
+});
+
+$app.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || ui.ecran !== 'accueil') return;
+  const bouton = $app.querySelector('[data-action="rejoindre"]');
+  if (e.target.id === 'code' || codeDansLien) bouton?.click();
+});
+
+// Carte : visible uniquement tant que le doigt reste appuyé.
+function montrerCarte(visible) {
+  $app.querySelector('[data-carte]')?.classList.toggle('revelee', visible);
+  $app.querySelector('[data-description]')?.classList.toggle('visible', visible);
+}
+$app.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('[data-carte]')) {
+    e.preventDefault();
+    montrerCarte(true);
+  }
+});
+for (const evt of ['pointerup', 'pointercancel', 'pointerleave']) {
+  document.addEventListener(evt, () => montrerCarte(false));
+}
+$app.addEventListener('contextmenu', (e) => {
+  if (e.target.closest('[data-carte]')) e.preventDefault();
+});
+
+// ---------- Démarrage ----------
+// Après un rechargement ou une mise en veille, on reprend automatiquement là où on était.
+
+{
+  const hoteSauve = stockage.lire('necro-hote');
+  const rejoint = stockage.lire('necro-rejoint');
+  if (hoteSauve && hoteSauve.code && (!codeDansLien || codeDansLien === hoteSauve.code)) {
+    lancerHote(hoteSauve);
+  } else if (rejoint && rejoint.code && (!codeDansLien || codeDansLien === rejoint.code)) {
+    lancerJoueur(rejoint.code, rejoint.nom);
+  } else {
+    render();
+  }
+}

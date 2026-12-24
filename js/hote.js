@@ -1,0 +1,106 @@
+// État de la partie tenu par le téléphone de l'hôte.
+// Fonctions pures autant que possible, pour pouvoir les tester sans navigateur.
+
+import { ROLE_PAR_ID, totalComposition } from './roles.js';
+
+export const MAX_JOUEURS = 18;
+export const MIN_JOUEURS_CONSEILLE = 6;
+
+export function creerPartie(code, tokenHote, nomHote) {
+  return {
+    code,
+    phase: 'salon', // 'salon' puis 'cartes' (la partie elle-même arrivera à l'étape 3)
+    joueurs: [{ token: tokenHote, nom: nomHote, estHote: true, role: null }],
+    composition: {},
+  };
+}
+
+function nomNormalise(nom) {
+  return nom.trim().toLocaleLowerCase('fr-BE');
+}
+
+// Un joueur demande à entrer. Renvoie { ok: true } ou { ok: false, raison }.
+export function accueillir(partie, token, nom) {
+  const existant = partie.joueurs.find((j) => j.token === token);
+  if (existant) return { ok: true, retour: true };
+
+  nom = (nom || '').trim().slice(0, 20);
+  if (!nom) return { ok: false, raison: 'Choisis un prénom.' };
+  if (partie.phase !== 'salon') {
+    return { ok: false, raison: 'La partie a déjà commencé.' };
+  }
+  if (partie.joueurs.length >= MAX_JOUEURS) {
+    return { ok: false, raison: `La partie est complète (${MAX_JOUEURS} joueurs).` };
+  }
+  if (partie.joueurs.some((j) => nomNormalise(j.nom) === nomNormalise(nom))) {
+    return { ok: false, raison: `Le prénom « ${nom} » est déjà pris.` };
+  }
+  partie.joueurs.push({ token, nom, estHote: false, role: null });
+  return { ok: true, retour: false };
+}
+
+export function retirer(partie, token) {
+  partie.joueurs = partie.joueurs.filter((j) => j.estHote || j.token !== token);
+}
+
+export function changerComposition(partie, roleId, delta) {
+  const role = ROLE_PAR_ID[roleId];
+  if (!role) return;
+  const actuel = partie.composition[roleId] || 0;
+  let nouveau = Math.max(0, actuel + delta);
+  if (role.unique) nouveau = Math.min(1, nouveau);
+  if (nouveau === 0) delete partie.composition[roleId];
+  else partie.composition[roleId] = nouveau;
+}
+
+// Raison qui empêche la distribution, ou null si tout est prêt.
+export function problemeDistribution(partie) {
+  const n = partie.joueurs.length;
+  const total = totalComposition(partie.composition);
+  if (n < 2) return 'Il faut au moins 2 joueurs.';
+  if (!partie.composition.necromancien) return 'Il faut un Nécromancien.';
+  if (total < n) return `Il manque ${n - total} carte${n - total > 1 ? 's' : ''} : ajoute des rôles.`;
+  if (total > n) return `Il y a ${total - n} carte${total - n > 1 ? 's' : ''} de trop.`;
+  return null;
+}
+
+// Mélange les cartes et en donne une à chaque joueur. `aleatoire` est injectable pour les tests.
+export function distribuer(partie, aleatoire = Math.random) {
+  const probleme = problemeDistribution(partie);
+  if (probleme) throw new Error(probleme);
+  const paquet = [];
+  for (const [roleId, nombre] of Object.entries(partie.composition)) {
+    for (let i = 0; i < nombre; i++) paquet.push(roleId);
+  }
+  for (let i = paquet.length - 1; i > 0; i--) {
+    const k = Math.floor(aleatoire() * (i + 1));
+    [paquet[i], paquet[k]] = [paquet[k], paquet[i]];
+  }
+  partie.joueurs.forEach((j, i) => {
+    j.role = paquet[i];
+  });
+  partie.phase = 'cartes';
+}
+
+export function retourAuSalon(partie) {
+  partie.phase = 'salon';
+  partie.joueurs.forEach((j) => {
+    j.role = null;
+  });
+}
+
+// Ce qu'un joueur a le droit de savoir : la liste publique et SA carte, jamais celle des autres.
+export function vuePour(partie, token, connectes) {
+  const moi = partie.joueurs.find((j) => j.token === token);
+  return {
+    t: 'etat',
+    code: partie.code,
+    phase: partie.phase,
+    moi: moi ? { nom: moi.nom, role: moi.role } : null,
+    joueurs: partie.joueurs.map((j) => ({
+      nom: j.nom,
+      estHote: j.estHote,
+      connecte: j.estHote || connectes.has(j.token),
+    })),
+  };
+}

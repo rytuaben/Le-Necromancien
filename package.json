@@ -1,0 +1,9 @@
+{
+  "name": "le-necromancien",
+  "private": true,
+  "description": "Application maître du jeu pour L'éveil du Nécromancien",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}
