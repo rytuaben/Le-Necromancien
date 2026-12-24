@@ -1,11 +1,11 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.5.0';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.5.0';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.5.0';
-import * as H from './hote.js?v=0.5.0';
-import * as M from './moteur.js?v=0.5.0';
-import { choixBot } from './bots.js?v=0.5.0';
-import { ecranJeu, jetonEtat } from './jeu-ui.js?v=0.5.0';
-import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.5.0';
+import qrcode from '../vendor/qrcode.mjs?v=0.5.1';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.5.1';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.5.1';
+import * as H from './hote.js?v=0.5.1';
+import * as M from './moteur.js?v=0.5.1';
+import { choixBot } from './bots.js?v=0.5.1';
+import { ecranJeu, jetonEtat } from './jeu-ui.js?v=0.5.1';
+import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.5.1';
 
 const $app = document.getElementById('app');
 
@@ -595,7 +595,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 
 function render() {
   let html;
@@ -603,6 +603,7 @@ function render() {
   else if (ui.ecran === 'joueur') html = vueJoueur();
   else html = vueAccueil();
   $app.innerHTML = `${html}<p class="version">version ${VERSION}</p>`;
+  figerAnimations();
   ambiance();
 }
 
@@ -616,18 +617,16 @@ const OEIL_SVG = `
   <g clip-path="url(#amande)">
     <rect x="-62" y="-36" width="124" height="72" fill="#ffd9b4"/>
     <g class="regard">
-      <circle r="19" fill="#0d3f6e"/>
-      <path d="M-19 0 A19 19 0 0 0 19 0Z" transform="rotate(-35)" fill="#315912"/>
+      <circle class="iris" r="19"/>
       <circle r="19" fill="none" stroke="#000" stroke-width="3"/>
       <path class="pupille" d="M0 -13 L4 0 L0 13 L-4 0Z" fill="#000"/>
     </g>
-    <path class="paupiere haut" d="M-62 -36 H62 V0 H-62Z" fill="#d8965a"/>
-    <path class="paupiere bas" d="M-62 0 H62 V36 H-62Z" fill="#d8965a"/>
-    <path class="clignement haut" d="M-62 -36 H62 V0 H-62Z" fill="#d8965a"/>
-    <path class="clignement bas" d="M-62 0 H62 V36 H-62Z" fill="#d8965a"/>
+    <path class="paupiere haut" d="M-62 -36 H62 V0 H-62Z"/>
+    <path class="paupiere bas" d="M-62 0 H62 V36 H-62Z"/>
+    <path class="clignement haut" d="M-62 -36 H62 V0 H-62Z"/>
+    <path class="clignement bas" d="M-62 0 H62 V36 H-62Z"/>
   </g>
-  <path class="fente" d="M-56 0 H56" stroke="#000" stroke-width="3"/>
-  <path d="M-56 0 L-30 -22 L0 -30 L30 -22 L56 0 L30 22 L0 30 L-30 22Z" fill="none" stroke="#000" stroke-width="5" stroke-linejoin="round"/>
+  <path class="contour" d="M-56 0 L-30 -22 L0 -30 L30 -22 L56 0 L30 22 L0 30 L-30 22Z" fill="none" stroke="#000" stroke-width="5" stroke-linejoin="round"/>
 </svg>`;
 let $oeil = null;
 function ambiance() {
@@ -646,6 +645,16 @@ function ambiance() {
   $oeil.style.top = `${r.top + window.scrollY}px`;
   $oeil.classList.add('visible');
   $oeil.classList.toggle('ouvert', place.dataset.oeil === 'ouvert');
+  if ($oeil.dataset.etat !== place.dataset.etat) $oeil.dataset.etat = place.dataset.etat;
+}
+
+// Une animation d'entrée ne joue qu'une fois, même si l'écran est redessiné entre-temps.
+const animationsJouees = new Set();
+function figerAnimations() {
+  for (const el of $app.querySelectorAll('[data-anim]')) {
+    if (animationsJouees.has(el.dataset.anim)) el.classList.add('sans-anim');
+    else animationsJouees.add(el.dataset.anim);
+  }
 }
 
 // ---------- Actions ----------

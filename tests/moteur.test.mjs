@@ -124,4 +124,9 @@ test('Succube reprend le rôle à la mort du Nécromancien', () => {
   assert.equal(necro.vivant, false);
   assert.equal(fdj.role, 'necromancien');
   assert.equal(p.jeu.vainqueur, null);
+  // Elle garde sa carte, gagne le jeton Nécromancien, et l'écran de mort annonce l'éclipse.
+  assert.equal(M.vueJeu(p, fdj.token).moi.carte, 'fille-de-joie');
+  assert.equal(p.jeu.courant.type, 'revelation');
+  assert.equal(p.jeu.courant.eclipse, true);
+  assert.equal(p.jeu.courant.carte, 'necromancien');
 });

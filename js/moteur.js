@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.5.0';
+import { ROLE_PAR_ID } from './roles.js?v=0.5.1';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -21,8 +21,12 @@ const j = (partie, token) => partie.joueurs.find((x) => x.token === token);
 const vivants = (partie) => partie.joueurs.filter((x) => x.vivant);
 const nomRole = (joueur) => {
   if (joueur.role === 'fille-de-joie' && joueur.etat === 'infecte') return 'Succube';
+  if (joueur.role === 'necromancien' && joueur.carte === 'fille-de-joie') return 'Succube (pouvoir du Nécromancien)';
   return ROLE_PAR_ID[joueur.role]?.nom || joueur.role;
 };
+// Carte posée devant le joueur : la Succube qui reprend le pouvoir du Nécromancien garde sa carte
+// (elle gagne seulement le jeton Nécromancien).
+const carteDe = (joueur) => joueur.carte || joueur.role;
 const avecRole = (partie, role) => partie.joueurs.filter((x) => x.role === role);
 const vivantAvecRole = (partie, role) => avecRole(partie, role).find((x) => x.vivant) || null;
 const estDemoniaque = (joueur) => joueur.role === 'necromancien' || (joueur.role === 'fille-de-joie' && joueur.etat === 'infecte');
@@ -114,12 +118,14 @@ function commencerNuit(partie) {
     plan.push({ cle: 'ermite' });
   }
   plan.push({ cle: 'infectes' });
-  for (const cle of ['tavernier', 'aveugle', 'sorciere']) if (compo.has(cle)) plan.push({ cle });
+  for (const cle of ['tavernier', 'sorciere']) if (compo.has(cle)) plan.push({ cle });
   const savant = compo.has('savant-fou') && jeu.nuit >= 2;
   if (savant) plan.push({ cle: 'savant-fou' });
   // Deuxième réveil si la Sorcière ou le Savant Fou ont pu infecter quelqu'un entre-temps.
   if (compo.has('sorciere') || savant) plan.push({ cle: 'infectes', encore: true });
   if (compo.has('corbeau')) plan.push({ cle: 'corbeau' });
+  // Ben (24/12) : l'Aveugle en dernier, pour que sa vision soit forcément vraie au moment du vote.
+  if (compo.has('aveugle')) plan.push({ cle: 'aveugle' });
   plan.push({ type: 'voix', texte: 'Le jour se lève sur le village.', duree: 3000 });
   plan.push({ type: 'matin' });
   jeu.file = plan;
@@ -256,6 +262,7 @@ function mourir(partie, x) {
     const succube = partie.joueurs.find((y) => y.vivant && y.role === 'fille-de-joie' && y.etat === 'infecte');
     if (succube) {
       succube.role = 'necromancien';
+      succube.carte = 'fille-de-joie';
       partie.jeu.eclipse = true;
     }
   }
@@ -375,7 +382,7 @@ function appliquerNuit(partie, e, token, choix) {
       break;
     case 'tavernier': {
       const c = j(partie, choix[0]);
-      return montrerResultat(partie, e, token, `${c.nom} est ${nomRole(c)}.`, c.role);
+      return montrerResultat(partie, e, token, `${c.nom} est ${nomRole(c)}.`, carteDe(c));
     }
     case 'aveugle': {
       const c = j(partie, choix[0]);
@@ -445,6 +452,8 @@ function revelation(partie, x) {
   return `C'était ${nomRole(x)}${etat}.`;
 }
 
+const TEXTE_ECLIPSE = 'Une mystérieuse éclipse vous plonge subitement dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien transmet tous ses pouvoirs à sa Succube avant de rendre son dernier soupir. La partie continue.';
+
 function preparerMatin(partie) {
   const jeu = partie.jeu;
   jeu.jour += 1;
@@ -460,15 +469,22 @@ function preparerMatin(partie) {
     }
   }
 
-  if (!ctx.morts.length) annoncer(partie, 'Personne n’est mort cette nuit.');
+  if (!ctx.morts.length && !ctx.cris) annoncer(partie, 'Personne n’est mort cette nuit.');
+  // Ben (24/12) : les cris et la victime de l'Ermite forment une seule annonce.
+  const decapites = ctx.morts.filter((m) => m.cause === 'decapite').map((m) => j(partie, m.token));
+  if (ctx.cris || decapites.length) {
+    const debut = ctx.cris ? 'Cette nuit, vous avez entendu des cris de douleur qui ont résonné dans toute la vallée : l’Ermite est redescendu au village' : 'L’Ermite est revenu au village';
+    const suite = decapites.length ? `, il a décapité ${decapites.map((x) => x.nom).join(' et ')}. ${decapites.map((x) => revelation(partie, x)).join(' ')}` : ', mais personne n’a été décapité.';
+    annoncer(partie, debut + suite);
+  }
   for (const m of ctx.morts) {
+    if (m.cause === 'decapite') continue;
     const x = j(partie, m.token);
     annoncer(partie, `${x.nom} a été ${CAUSES[m.cause] ? '' : 'retrouvé '}${CAUSES[m.cause] || 'mort'}. ${revelation(partie, x)}`.replace('a été mort', 'est mort'));
   }
   if (ctx.bruit && ctx.protege && j(partie, ctx.protege)?.vivant) {
     annoncer(partie, `On a entendu du bruit dans la maison de ${j(partie, ctx.protege).nom}, mais il semble aller bien.`);
   }
-  if (ctx.cris) annoncer(partie, 'Vous entendez des cris de douleur qui résonnent dans toute la vallée : l’Ermite se réveille.');
   if (jeu.corbeauCible && j(partie, jeu.corbeauCible)?.vivant) {
     annoncer(partie, `Le Corbeau s'est posé sur la maison de ${j(partie, jeu.corbeauCible).nom} : un vote de plus contre lui aujourd'hui.`);
   }
@@ -498,7 +514,7 @@ function apresMorts(partie, morts) {
   }
   if (jeu.eclipse) {
     jeu.eclipse = false;
-    annoncer(partie, 'Une mystérieuse éclipse vous plonge subitement dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien transmet tous ses pouvoirs à sa Succube avant de rendre son dernier soupir.');
+    annoncer(partie, TEXTE_ECLIPSE);
   }
   jeu.file.unshift(...urgentes);
 }
@@ -589,7 +605,9 @@ function executer(partie, servanteUtilisee) {
     const servante = vivantAvecRole(partie, 'servante');
     annoncer(partie, `${servante.nom} se dévoile : c'était la Servante ! Elle reprend le rôle de ${x.nom}, qui meurt sans révéler sa carte.`);
     servante.role = x.role;
+    if (x.carte) servante.carte = x.carte; else delete servante.carte;
     x.role = 'servante';
+    delete x.carte;
     x.revele = true; // révélé comme Servante, rôle d'origine gardé secret
     if (estDemoniaque(servante) && servante.etat === 'sain') servante.etat = 'infecte';
     if (servante.role === 'fille-de-joie' && servante.etat === 'infecte') { /* devient Succube */ }
@@ -599,10 +617,12 @@ function executer(partie, servanteUtilisee) {
       voix: `${x.nom} meurt. ${servante.nom} était la Servante et reprend son rôle.` });
   } else {
     annoncer(partie, `${x.nom} meurt. ${revelation(partie, x)}`);
+    const eclipse = jeu.eclipse;
     apresMorts(partie, [{ token: x.token, cause: 'vote' }]);
     const etat = jeu.reglages.revelerEtatALaMort ? x.etat : null;
-    jeu.file.unshift({ type: 'revelation', joueur: x.token, carte: x.role, etat, nomRole: nomRole(x), duree: 9000,
-      voix: `${x.nom} est mort. C'était ${nomRole(x)}${etat ? (etat === 'infecte' ? ', infecté.' : ', sain.') : '.'}` });
+    const succube = eclipse ? partie.joueurs.find((y) => y.vivant && y.role === 'necromancien') : null;
+    jeu.file.unshift({ type: 'revelation', joueur: x.token, carte: carteDe(x), etat, nomRole: nomRole(x), duree: eclipse ? 16000 : 9000, eclipse: !!succube,
+      voix: `${x.nom} est mort. C'était ${nomRole(x)}${etat ? (etat === 'infecte' ? ', infecté.' : ', sain.') : '.'}${succube ? ` ${TEXTE_ECLIPSE}` : ''}` });
   }
 }
 
@@ -722,12 +742,13 @@ export function vueJeu(partie, token) {
       vivant: x.vivant,
       estMaire: jeu.maire === x.token,
       roleRevele: x.revele || jeu.vainqueur ? nomRole(x) : null,
-      carteRevelee: x.revele || jeu.vainqueur ? x.role : null,
+      carteRevelee: x.revele || jeu.vainqueur ? carteDe(x) : null,
       etatRevele: jeu.vainqueur || (x.revele && jeu.reglages.revelerEtatALaMort) ? x.etat : null,
     })),
     moi: moi ? {
       id: partie.joueurs.indexOf(moi),
       role: moi.role,
+      carte: carteDe(moi),
       nomRole: nomRole(moi),
       etat: moi.etat,
       vivant: moi.vivant,
@@ -750,6 +771,7 @@ export function vueJeu(partie, token) {
         carte: e.carte,
         nomRole: e.nomRole,
         etat: e.etat,
+        eclipse: !!e.eclipse,
         jetonEtat: e.etat ? (e.carte === 'ermite' ? (e.etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (e.etat === 'infecte' ? 'etat-infecte' : 'etat-sain')) : null,
       } : null,
     } : null,
