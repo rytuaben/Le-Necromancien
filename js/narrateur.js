@@ -3,9 +3,29 @@
 let voix = null;
 let actif = true;
 
+// Voix françaises disponibles sur cet appareil (elles dépendent du navigateur et du système).
+export function voixFrancaises() {
+  if (!('speechSynthesis' in window)) return [];
+  return speechSynthesis.getVoices().filter((v) => v.lang && v.lang.toLowerCase().startsWith('fr'));
+}
+
+export function voixActuelle() {
+  return voix?.name || null;
+}
+
+// L'hôte choisit sa voix ; le choix est retenu sur ce téléphone.
+export function choisirVoixParNom(nom) {
+  try { localStorage.setItem('necro-voix', nom); } catch { /* navigation privée */ }
+  voix = choisirVoix();
+}
+
 function choisirVoix() {
   if (!('speechSynthesis' in window)) return null;
   const toutes = speechSynthesis.getVoices();
+  let prefere = null;
+  try { prefere = localStorage.getItem('necro-voix'); } catch { /* rien */ }
+  const choisie = prefere && toutes.find((v) => v.name === prefere);
+  if (choisie) return choisie;
   return (
     toutes.find((v) => v.lang === 'fr-BE') ||
     toutes.find((v) => v.lang === 'fr-FR' && /google|natural|premium|enhanced/i.test(v.name)) ||
