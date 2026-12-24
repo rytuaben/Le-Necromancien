@@ -19,6 +19,7 @@ export function choixBot(partie, token, aleatoire = Math.random) {
   if (!e || !moi) return null;
 
   if (e.type === 'resultat') return {};
+  if (e.type === 'nuit' && e.verification) return {};
   if (e.type === 'servante') return aleatoire() < 0.2 ? {} : null; // null : le bot laisse passer
   if (e.type === 'nuit' && e.role === 'sorciere') {
     const potions = e.potions || [];
