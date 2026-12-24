@@ -227,8 +227,13 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 .oeil .paupiere { transition: transform 0.9s cubic-bezier(.65, 0, .25, 1); }
 .oeil.ouvert .paupiere.haut { transform: translateY(-36px); }
 .oeil.ouvert .paupiere.bas { transform: translateY(36px); }
-.oeil .fente { transition: opacity 0.3s ease; }
-.oeil.ouvert .fente { opacity: 0; }
+.oeil .paupiere, .oeil .clignement { fill: #0a0d18; }
+.oeil .contour { opacity: 0; transition: opacity 0.6s ease; }
+.oeil.ouvert .contour { opacity: 1; }
+/* Couleur de l'iris selon l'état, comme les jetons */
+.oeil .iris { fill: #0d3f6e; transition: fill 0.8s ease; }
+.oeil[data-etat="infecte"] .iris { fill: #315912; }
+.oeil[data-etat="folie"] .iris { fill: #920a0a; }
 .oeil .clignement.haut { transform: translateY(-36px); }
 .oeil .clignement.bas { transform: translateY(36px); }
 .oeil.ouvert .clignement.haut { animation: cligne 6s 2.5s infinite; }
@@ -274,3 +279,12 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 @keyframes retourne { from { transform: rotateY(0); } to { transform: rotateY(180deg); } }
 @keyframes deuil { from { filter: none; } to { filter: grayscale(1) brightness(0.8) contrast(1.05); } }
 @keyframes apparait { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Animations déjà jouées : on affiche directement l'état final */
+.sans-anim, .sans-anim * { animation: none !important; }
+.revelation.sans-anim .carte-mort .retournement, .revelation.sans-anim .jeton-mort.revele .retournement { transform: rotateY(180deg); }
+.revelation.sans-anim .carte-mort .recto { filter: grayscale(1) brightness(0.8) contrast(1.05); }
+.revelation.sans-anim .annonce-mort { opacity: 1; }
+.annonce-mort.eclipse { animation-delay: 4.4s; font-style: italic; color: #d9b3ff; }
+.oeil svg { opacity: 0; transition: opacity 0.5s ease; }
+.oeil.ouvert svg { opacity: 1; }

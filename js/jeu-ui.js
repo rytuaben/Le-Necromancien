@@ -1,7 +1,7 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole } from './roles.js?v=0.5.0';
+import { imageRole } from './roles.js?v=0.5.1';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -50,10 +50,7 @@ function maCarte(vue) {
       <div class="mini-carte">
         <div class="retournement">
           <img class="face verso" src="cartes/verso.webp" alt="" draggable="false">
-          <div class="face recto">
-            <img src="${imageRole(m.role)}" alt="" draggable="false">
-            <img class="jeton-coin" src="${jeton(jetonEtat)}" alt="" draggable="false">
-          </div>
+          <img class="face recto" src="${imageRole(m.carte || m.role)}" alt="" draggable="false">
         </div>
       </div>
       <div class="description" data-description>
@@ -65,11 +62,11 @@ function maCarte(vue) {
 }
 
 // Emplacement de l'œil animé (l'œil lui-même vit hors du rendu pour que ses animations ne redémarrent pas).
-const placeOeil = (ouvert) => `<div class="place-oeil" data-oeil="${ouvert ? 'ouvert' : 'ferme'}"></div>`;
+const placeOeil = (ouvert, etat) => `<div class="place-oeil" data-oeil="${ouvert ? 'ouvert' : 'ferme'}" data-etat="${etat || 'sain'}"></div>`;
 
 function ecranNuit(vue, etape, selection) {
   const yeuxOuverts = etape.monTour || etape.ouvreLesYeux || (etape.observateur && etape.texte);
-  return placeOeil(yeuxOuverts) + (yeuxOuverts ? monEtat(vue) : '') + ecranNuitCorps(vue, etape, selection);
+  return placeOeil(yeuxOuverts, vue.moi?.etat) + (yeuxOuverts ? monEtat(vue, etape) : '') + ecranNuitCorps(vue, etape, selection);
 }
 
 // Quand on ouvre les yeux la nuit, on voit tout de suite son jeton d'état : on sait dans quel camp on est.
@@ -77,11 +74,14 @@ export function jetonEtat(role, etat) {
   if (role === 'ermite') return etat === 'folie' ? 'ermite-folie' : 'ermite-sain';
   return etat === 'infecte' ? 'etat-infecte' : 'etat-sain';
 }
-function monEtat(vue) {
+function monEtat(vue, etape) {
   const m = vue.moi;
   if (!m) return '';
-  const texte = m.etat === 'infecte' ? 'Tu es infecté' : m.etat === 'folie' ? 'Tu es en folie' : 'Tu es sain';
-  return `<div class="mon-etat ${m.etat}"><img src="${jeton(jetonEtat(m.role, m.etat))}" alt=""><span>${texte}</span></div>`;
+  // Le détenteur du pouvoir du Nécromancien voit le jeton Nécromancien à la place de son jeton d'état.
+  const necro = m.role === 'necromancien';
+  const texte = necro ? 'Tu détiens le pouvoir du Nécromancien' : m.etat === 'infecte' ? 'Tu es infecté' : m.etat === 'folie' ? 'Tu es en folie' : 'Tu es sain';
+  const img = necro ? 'necromancien' : jetonEtat(m.role, m.etat);
+  return `<div class="mon-etat ${m.etat}" data-anim="etat-${etape.id}"><img src="${jeton(img)}" alt=""><span>${texte}</span></div>`;
 }
 
 function ecranNuitCorps(vue, etape, selection) {
@@ -176,7 +176,7 @@ function ecranJour(vue, etape, selection, debut) {
     const r = etape.revelation;
     const etatTexte = r.etat === 'infecte' ? 'infecté' : r.etat === 'folie' ? 'en folie' : r.etat ? 'sain' : null;
     return `
-      <section class="panneau centre revelation">
+      <section class="panneau centre revelation" data-anim="mort-${etape.id}">
         <h2>Le village a tranché</h2>
         <p class="grand"><strong>${esc(r.nom)}</strong> est mort.</p>
         <div class="scene-mort">
@@ -190,6 +190,7 @@ function ecranJour(vue, etape, selection, debut) {
           </div></div>
         </div>
         <p class="annonce-mort">C'était <strong>${esc(r.nomRole)}</strong>${etatTexte ? `, <strong>${etatTexte}</strong>` : ''}.</p>
+        ${r.eclipse ? '<p class="annonce-mort eclipse">Une mystérieuse éclipse plonge le village dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien a transmis tous ses pouvoirs à sa Succube. La partie continue.</p>' : ''}
       </section>`;
   }
   if (etape.type === 'matin') {
