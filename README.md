@@ -1,6 +1,7 @@
-# L'éveil du Nécromancien
-
-Application « maître du jeu » pour **L'éveil du Nécromancien**, un jeu de société d'ambiance inspiré du Loup-Garou, créé par Benjamin Grolaux.
+Salut,
+Moi c'est Benjamin.
+L'éveil du nécromancien est un jeu de société d'ambiance inspiré du Loup-Garou, crée et imaginée par moi, Benjamin.
+Pour faciliter le rôle de MJ, j'ai créé une application (vibe coding) à l'aide de Claude.
 
 L'app remplace le MJ : chaque joueur rejoint la partie avec son propre téléphone, reçoit sa carte en secret, et l'app gère le reste.
 
