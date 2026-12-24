@@ -210,12 +210,26 @@ input:focus { outline: 2px solid var(--parchemin); outline-offset: 1px; }
 .case { margin: 6px 0 10px; }
 
 /* ---------- Ambiance nuit / jour ---------- */
-body { transition: background-color 2.4s ease; }
+body { transition: background-color 2.4s ease; min-height: 100vh; }
 body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 2.4s ease; }
 body[data-ambiance="nuit"] { background-color: #0a0d18; }
 body[data-ambiance="nuit"]::before { opacity: 1; background: radial-gradient(ellipse at 50% -10%, rgba(80, 110, 190, 0.22), transparent 60%); }
-body[data-ambiance="jour"] { background-color: #1d150c; }
-body[data-ambiance="jour"]::before { opacity: 1; background: radial-gradient(ellipse at 50% -10%, rgba(240, 180, 90, 0.20), transparent 60%); }
+body[data-ambiance="jour"] { background-color: #9fc4de; }
+body[data-ambiance="jour"]::before { opacity: 1; background: radial-gradient(ellipse at 50% -10%, rgba(255, 244, 214, 0.55), transparent 60%); }
+body[data-ambiance="jour"] .version, body[data-ambiance="jour"] > #app > .bandeau { color: #1d2a36; }
+/* Lever et coucher de soleil */
+body.lever { animation: lever-soleil 4.5s ease-in-out both; }
+body.coucher { animation: coucher-soleil 4.5s ease-in-out both; }
+@keyframes lever-soleil { 0% { background-color: #0a0d18; } 30% { background-color: #3b2a4d; } 55% { background-color: #e0884a; } 75% { background-color: #f2c48f; } 100% { background-color: #9fc4de; } }
+@keyframes coucher-soleil { 0% { background-color: #9fc4de; } 30% { background-color: #f0a35e; } 55% { background-color: #c4573a; } 75% { background-color: #3b2340; } 100% { background-color: #0a0d18; } }
+body.lever::after, body.coucher::after { content: ''; position: fixed; left: 50%; bottom: -30vmax; width: 80vmax; height: 80vmax; margin-left: -40vmax; border-radius: 50%; z-index: -1; pointer-events: none; background: radial-gradient(circle, rgba(255, 196, 110, .75), rgba(255, 140, 60, .25) 45%, transparent 70%); }
+body.lever::after { animation: soleil-monte 4.5s ease-out both; }
+body.coucher::after { animation: soleil-descend 4.5s ease-in both; }
+@keyframes soleil-monte { 0% { transform: translateY(40vmax); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-20vmax); opacity: 0; } }
+@keyframes soleil-descend { 0% { transform: translateY(-20vmax); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(40vmax); opacity: 0; } }
+/* Les éléments de l'écran apparaissent un à un après le changement de lumière */
+#app > .entree { animation: entree-douce .8s ease both; }
+@keyframes entree-douce { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 body[data-ambiance] #app, body[data-ambiance] .panneau { transition: background-color 2.4s ease; }
 body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); }
 
@@ -395,12 +409,14 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 
 /* Mort : œil mi-clos, iris pâle, sans pupille, qui bouge à peine */
 .oeil.mort svg { opacity: .85; }
-.oeil.mort .contour { opacity: 1; stroke: #555; }
-.oeil.mort .paupiere.haut { transform: translateY(-12px); }
-.oeil.mort .paupiere.bas { transform: translateY(14px); }
+.oeil.mort .contour { opacity: 1; }
+.oeil.mort .paupiere.haut { transform: translateY(-14px); }
+.oeil.mort .paupiere.bas { transform: translateY(36px); }
 .oeil.mort .iris { fill: #b9b4ad; }
 .oeil.mort .pupille { display: none; }
 .oeil.mort .regard { animation: mort-regard 9s ease-in-out infinite; }
 @keyframes mort-regard { 0%, 100% { transform: translate(-1.5px, 1px); } 50% { transform: translate(1.5px, 2px); } }
 .mini-carte.morte img { filter: grayscale(1) brightness(.8); }
 .ma-carte .description .jetons img:first-child { transition: filter .3s; }
+
+.siege .marque { position: absolute; right: -8%; top: -8%; width: 42% !important; aspect-ratio: 1; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.6); }

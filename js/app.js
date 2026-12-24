@@ -1,12 +1,12 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.6.6';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.6';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.6';
-import * as H from './hote.js?v=0.6.6';
-import * as M from './moteur.js?v=0.6.6';
-import { choixBot } from './bots.js?v=0.6.6';
-import { sonMort } from './sons.js?v=0.6.6';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.6';
-import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.6.6';
+import qrcode from '../vendor/qrcode.mjs?v=0.6.7';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.7';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.7';
+import * as H from './hote.js?v=0.6.7';
+import * as M from './moteur.js?v=0.6.7';
+import { choixBot } from './bots.js?v=0.6.7';
+import { sonMort } from './sons.js?v=0.6.7';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.7';
+import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.6.7';
 
 const $app = document.getElementById('app');
 
@@ -655,7 +655,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.6.6';
+const VERSION = '0.6.7';
 
 function render() {
   let html;
@@ -708,10 +708,31 @@ const OEIL_SVG = `
   <path class="contour" d="M-56 0 L-30 -22 L0 -30 L30 -22 L56 0 L30 22 L0 30 L-30 22Z" fill="none" stroke="#000" stroke-width="5" stroke-linejoin="round"/>
 </svg>`;
 let $oeil = null;
+let transitionAmbiance = 0;
+let finTransition = null;
 function ambiance() {
   const entete = $app.querySelector('.entete-jeu');
   const mode = entete ? (entete.classList.contains('nuit') ? 'nuit' : 'jour') : '';
-  if (document.body.dataset.ambiance !== mode) document.body.dataset.ambiance = mode;
+  const avant = document.body.dataset.ambiance || '';
+  if (avant !== mode) {
+    document.body.dataset.ambiance = mode;
+    // Lever ou coucher de soleil, puis les éléments de l'écran apparaissent un à un.
+    if (avant && mode) {
+      document.body.classList.remove('lever', 'coucher');
+      void document.body.offsetWidth;
+      document.body.classList.add(mode === 'jour' ? 'lever' : 'coucher');
+      transitionAmbiance = Date.now();
+      clearTimeout(finTransition);
+      finTransition = setTimeout(() => document.body.classList.remove('lever', 'coucher'), 5000);
+    }
+  }
+  const ecoule = (Date.now() - transitionAmbiance) / 1000;
+  if (ecoule < 5) {
+    [...$app.children].forEach((el, i) => {
+      el.classList.add('entree');
+      el.style.animationDelay = `${(0.9 + i * 0.35 - ecoule).toFixed(2)}s`;
+    });
+  }
   const place = $app.querySelector('.place-oeil');
   if (!$oeil) {
     $oeil = document.createElement('div');

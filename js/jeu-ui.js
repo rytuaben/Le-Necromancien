@@ -1,7 +1,7 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.6.6';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.6.7';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -39,7 +39,7 @@ export function tableRonde(n, moi, siege, centre = '') {
 
 // Choix d'un ou plusieurs joueurs, sur la table ronde. Les joueurs non sélectionnables restent
 // à leur place (grisés) pour que le cercle corresponde toujours à ce qu'on voit devant soi.
-function listeCibles(vue, ids, selection, max, actuel = null, verts = null) {
+function listeCibles(vue, ids, selection, max, actuel = null, verts = null, marque = null) {
   const moi = vue.moi?.id ?? 0;
   return tableRonde(vue.joueurs.length, moi, (id) => {
     const j = vue.joueurs[id];
@@ -50,7 +50,8 @@ function listeCibles(vue, ids, selection, max, actuel = null, verts = null) {
       return `<div class="siege infecte">${contenu}<span class="etiquette">infecté</span></div>`;
     }
     if (!ids.includes(id)) {
-      return `<div class="siege inactif ${j.vivant ? '' : 'mort'}">${contenu}</div>`;
+      const bouclier = marque && marque.id === id ? `<img class="marque" src="${jeton(marque.jeton)}" alt=""><span class="etiquette">${esc(marque.texte)}</span>` : '';
+      return `<div class="siege inactif ${j.vivant ? '' : 'mort'}">${contenu}${bouclier}</div>`;
     }
     const choisi = selection.ids.includes(id);
     return `<button class="siege cible ${choisi ? 'choisie' : ''} ${id === actuel ? 'actuel' : ''}" data-action="choisir" data-id="${id}" data-max="${max}">${contenu}</button>`;
@@ -66,6 +67,7 @@ function maCarte(vue) {
   const jetons = [jetonEtat];
   if (m.role === 'garde') jetons.push(m.etat === 'sain' ? 'defense-sain' : 'defense-infecte');
   if (m.role === 'necromancien') jetons.push('necromancien');
+  if (m.bouclier) jetons.push(m.bouclier);
   if (vue.potions) {
     for (const p of ['soin', 'mort', 'infection']) jetons.push(vue.potions[p] ? `potion-${p}` : `potion-${p}-usee`);
   }
@@ -112,6 +114,10 @@ function decouverteSurLaTable(vue, etape) {
 }
 
 function ecranNuit(vue, etape, selection) {
+  // L'œil ne s'ouvre qu'une fois que le narrateur a appelé le rôle (debut est fixé après la voix).
+  if (etape.type === 'nuit' && !etape.debut && !(vue.moi && !vue.moi.vivant)) {
+    return placeOeil('ferme', vue.moi?.etat) + ecranNuitCorps(vue, { ...etape, monTour: false, verifie: false, ouvreLesYeux: false, observateur: false }, selection);
+  }
   const yeuxOuverts = etape.monTour || etape.ouvreLesYeux || (etape.observateur && etape.texte);
   // La Fille de joie saine peut espionner pendant le tour du Nécromancien : l'œil s'entrouvre.
   const espionne = !yeuxOuverts && vue.moi?.vivant && vue.moi.role === 'fille-de-joie' && vue.moi.etat === 'sain' && etape.role === 'necromancien';
@@ -168,7 +174,7 @@ function ecranNuitCorps(vue, etape, selection) {
       <section class="panneau">
         <p class="consigne">${esc(etape.consigne)}</p>
         ${etape.infectesVisibles ? '<p class="note">Infectés encore en vie :</p>' : ''}
-        ${listeCibles(vue, etape.cibles, selection, etape.nb, null, etape.dejaInfectes)}
+        ${listeCibles(vue, etape.cibles, selection, etape.nb, null, etape.dejaInfectes, etape.protegeHier !== null && etape.protegeHier !== undefined ? { id: etape.protegeHier, jeton: vue.moi?.etat === 'sain' ? 'defense-sain' : 'defense-infecte', texte: 'hier' } : null)}
         <button class="btn" data-action="valider" ${selection.ids.length === etape.nb ? '' : 'disabled'}>${['tavernier', 'aveugle'].includes(etape.role) ? 'Révéler' : 'Valider'}</button>
         ${etape.optionnel ? '<button class="btn secondaire" data-action="rien">Ne rien faire</button>' : ''}
       </section>`;

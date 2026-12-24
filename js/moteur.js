@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.6.6';
+import { ROLE_PAR_ID } from './roles.js?v=0.6.7';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -124,7 +124,7 @@ function commencerNuit(partie) {
   const savant = compo.has('savant-fou') && jeu.nuit >= 2;
   if (savant) plan.push({ cle: 'savant-fou' });
   // Deuxième réveil si la Sorcière ou le Savant Fou ont pu infecter quelqu'un entre-temps.
-  if (compo.has('sorciere') || savant) plan.push({ cle: 'verification' }, { cle: 'infectes', encore: true });
+  if (compo.has('sorciere') || savant) plan.push({ cle: 'verification', encore: true }, { cle: 'infectes', encore: true });
   if (compo.has('corbeau')) plan.push({ cle: 'corbeau' });
   // Ben (24/12) : l'Aveugle en dernier, pour que sa vision soit forcément vraie au moment du vote.
   if (compo.has('aveugle')) plan.push({ cle: 'aveugle' });
@@ -149,6 +149,13 @@ function etapeDeNuit(partie, cle, options = {}) {
     const infectes = vivants(partie).filter((x) => x.etat === 'infecte' || x.etat === 'folie').map((x) => x.token);
     if (!infectes.length) return pause();
     return { ...base, acteurs: [fan.token], cibles: infectes, nb: 1, consigne: 'Voici les infectés. Choisis celui que tu soignes.', montrerInfectes: true, optionnel: true };
+  }
+  // Ben (24/12) : pas de second réveil si personne n'a pu infecter depuis le premier
+  // (Sorcière et Savant Fou morts) : on ne se fonde que sur ce que tout le monde sait.
+  if (options.encore && (cle === 'verification' || cle === 'infectes')) {
+    const sorciere = vivantAvecRole(partie, 'sorciere');
+    const savant = jeu.nuit >= 2 ? vivantAvecRole(partie, 'savant-fou') : null;
+    if (!sorciere && !savant) return null;
   }
   if (cle === 'verification') {
     return {
@@ -175,7 +182,9 @@ function etapeDeNuit(partie, cle, options = {}) {
   switch (cle) {
     case 'garde': {
       const cibles = tous().filter((t) => t !== jeu.gardeDernier);
-      return { ...base, acteurs: [acteur.token], cibles, nb: 1, consigne: 'Choisis le joueur que tu protèges cette nuit (pas le même que la nuit dernière).' };
+      const hier = jeu.gardeDernier && j(partie, jeu.gardeDernier);
+      return { ...base, acteurs: [acteur.token], cibles, nb: 1, protegeHier: hier ? hier.token : null,
+        consigne: hier ? `Choisis le joueur que tu protèges cette nuit. La nuit dernière, tu as protégé ${hier.nom} : pas deux fois de suite.` : 'Choisis le joueur que tu protèges cette nuit.' };
     }
     case 'tavernier':
       return { ...base, acteurs: [acteur.token], cibles: autres(acteur), nb: 1, consigne: 'Choisis un joueur : tu découvriras son rôle.' };
@@ -399,6 +408,8 @@ function appliquerNuit(partie, e, token, choix) {
       jeu.ctx.protege = choix[0];
       jeu.ctx.protectionType = acteur.etat === 'sain' ? 'sain' : 'infecte';
       jeu.gardeDernier = choix[0];
+      // Le joueur protégé voit le bouclier du Garde parmi ses jetons jusqu'au prochain tour du Garde.
+      jeu.bouclier = { token: choix[0], jeton: acteur.etat === 'sain' ? 'defense-sain' : 'defense-infecte' };
       break;
     case 'tavernier': {
       const c = j(partie, choix[0]);
@@ -779,6 +790,7 @@ export function vueJeu(partie, token) {
       etat: moi.etat,
       vivant: vivantVu(moi),
       infos: moi.infos,
+      bouclier: jeu.bouclier && jeu.bouclier.token === moi.token ? jeu.bouclier.jeton : null,
     } : null,
     etape: e ? {
       id: e.id,
@@ -815,6 +827,7 @@ export function vueJeu(partie, token) {
       cibleNecro: e.cibleNecro ? ids([e.cibleNecro])[0] : null,
       infectesVisibles: e.montrerInfectes ? ids(e.cibles) : null,
       dejaInfectes: e.dejaInfectes ? ids(e.dejaInfectes) : null,
+      protegeHier: e.protegeHier ? ids([e.protegeHier])[0] : null,
       texte: e.texte || null,
       carte: e.carte || null,
       jeton: e.jeton || null,
