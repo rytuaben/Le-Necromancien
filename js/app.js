@@ -1,11 +1,11 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.5.5';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.5.5';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.5.5';
-import * as H from './hote.js?v=0.5.5';
-import * as M from './moteur.js?v=0.5.5';
-import { choixBot } from './bots.js?v=0.5.5';
-import { ecranJeu, jetonEtat } from './jeu-ui.js?v=0.5.5';
-import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.5.5';
+import qrcode from '../vendor/qrcode.mjs?v=0.5.6';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.5.6';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.5.6';
+import * as H from './hote.js?v=0.5.6';
+import * as M from './moteur.js?v=0.5.6';
+import { choixBot } from './bots.js?v=0.5.6';
+import { ecranJeu, jetonEtat } from './jeu-ui.js?v=0.5.6';
+import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.5.6';
 
 const $app = document.getElementById('app');
 
@@ -209,7 +209,7 @@ function planifierBots(e) {
     pilote.bots.add(`${e.id}:${t}`);
     let delai = e.type === 'vote' || e.type === 'election' ? 2000 + Math.random() * 6000 : 2500 + Math.random() * 3500;
     // Bots contrôlés par l'hôte : ils attendent 30 s qu'il joue à leur place avant d'agir seuls.
-    if (ui.partie.reglages?.controleBots) delai = 30000;
+    if (ui.partie.reglages?.controleBots && !e.verification) delai = 30000;
     pilote.minuteries.push(setTimeout(() => {
       const c = ui.partie?.jeu?.courant;
       if (!c || c.id !== e.id) return;
@@ -247,7 +247,7 @@ function piloter() {
     c.debut = Date.now();
     diffuser();
     let duree = c.duree;
-    if (c.type === 'nuit' && !c.factice && c.acteurs.length) duree = 120000; // filet : 2 min pour agir
+    if (c.type === 'nuit' && !c.factice && c.acteurs.length) duree = c.verification ? 30000 : 120000; // filet pour agir (30 s pour vérifier son état)
     if (duree) pilote.minuteries.push(setTimeout(() => avancerEtape(id), duree));
     planifierBots(c);
   })();
@@ -595,7 +595,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.5.5';
+const VERSION = '0.5.6';
 
 function render() {
   let html;
