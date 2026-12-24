@@ -1,8 +1,8 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.7.3';
-import { avatar } from './profils.js?v=0.7.3';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.7.4';
+import { avatar } from './profils.js?v=0.7.4';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -40,7 +40,7 @@ export function tableRonde(n, moi, siege, centre = '') {
 
 // Choix d'un ou plusieurs joueurs, sur la table ronde. Les joueurs non sélectionnables restent
 // à leur place (grisés) pour que le cercle corresponde toujours à ce qu'on voit devant soi.
-function listeCibles(vue, ids, selection, max, actuel = null, verts = null, marque = null) {
+function listeCibles(vue, ids, selection, max, actuel = null, verts = null, marque = null, centre = '') {
   const moi = vue.moi?.id ?? 0;
   return tableRonde(vue.joueurs.length, moi, (id) => {
     const j = vue.joueurs[id];
@@ -56,7 +56,7 @@ function listeCibles(vue, ids, selection, max, actuel = null, verts = null, marq
     }
     const choisi = selection.ids.includes(id);
     return `<button class="siege cible ${choisi ? 'choisie' : ''} ${id === actuel ? 'actuel' : ''}" data-action="choisir" data-id="${id}" data-max="${max}">${contenu}</button>`;
-  });
+  }, centre);
 }
 
 // Mon identité, visible seulement en gardant le doigt appuyé (comme la carte au salon).
@@ -295,15 +295,19 @@ function ecranJour(vue, etape, selection, debut) {
   if (etape.type === 'vote' || etape.type === 'election') {
     const titre = etape.type === 'election' ? 'Élection du Maire' : 'Vote du village';
     if (etape.monTour) {
-      const dejaVote = etape.monVote !== null && etape.monVote !== undefined;
+      const dejaVote = (etape.monVote !== null && etape.monVote !== undefined) || etape.monVoteBlanc;
+      const blanc = etape.type === 'vote'
+        ? `<button class="vote-blanc ${selection.blanc ? 'choisi' : ''} ${etape.monVoteBlanc ? 'actuel' : ''}" data-action="vote-blanc">Vote<br>blanc</button>`
+        : '';
+      const pret = selection.blanc ? !etape.monVoteBlanc : selection.ids.length === 1 && selection.ids[0] !== etape.monVote;
       return `
         <section class="panneau">
           <h2>${titre}</h2>
           ${etape.type === 'vote' ? minuteur(etape) : ''}
           <p class="consigne">${esc(etape.consigne)}</p>
-          ${dejaVote ? `<p class="centre">Ton vote actuel : <strong>${esc(nom(vue, etape.monVote))}</strong></p>` : ''}
-          ${listeCibles(vue, etape.cibles, selection, 1, etape.monVote)}
-          <button class="btn" data-action="valider" ${selection.ids.length === 1 && selection.ids[0] !== etape.monVote ? '' : 'disabled'}>${dejaVote ? 'Changer mon vote' : 'Voter'}</button>
+          ${dejaVote ? `<p class="centre">Ton vote actuel : <strong>${etape.monVoteBlanc ? 'vote blanc' : esc(nom(vue, etape.monVote))}</strong></p>` : ''}
+          ${listeCibles(vue, etape.cibles, selection, 1, etape.monVote, null, null, blanc)}
+          <button class="btn" data-action="valider" ${pret ? '' : 'disabled'}>${dejaVote ? 'Changer mon vote' : 'Voter'}</button>
           ${etape.type === 'vote' ? `<p class="note centre">${etape.votants} / ${etape.total} ont voté</p>` : ''}
         </section>`;
     }
