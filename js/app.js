@@ -1,11 +1,11 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.6.1';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.1';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.1';
-import * as H from './hote.js?v=0.6.1';
-import * as M from './moteur.js?v=0.6.1';
-import { choixBot } from './bots.js?v=0.6.1';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.1';
-import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.6.1';
+import qrcode from '../vendor/qrcode.mjs?v=0.6.2';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.2';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.2';
+import * as H from './hote.js?v=0.6.2';
+import * as M from './moteur.js?v=0.6.2';
+import { choixBot } from './bots.js?v=0.6.2';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.2';
+import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.6.2';
 
 const $app = document.getElementById('app');
 
@@ -93,6 +93,8 @@ function sauverPartie() {
 }
 
 function diffuser() {
+  // Numéro de version de l'état : un joueur qui a raté un message le rattrape à son prochain ping.
+  ui.partie.version = (ui.partie.version || 0) + 1;
   sauverPartie();
   const connectes = connectesHote();
   for (const [token, conn] of ui.connexions) {
@@ -145,6 +147,11 @@ function lancerHote(partie) {
         if (!token || ui.connexions.get(token) !== conn) return;
         agir(token, data.etape, M.traduireReponse(ui.partie, data.reponse));
       }
+    },
+    ping(conn, data) {
+      const token = conn.metadata && conn.metadata.token;
+      if (!token || ui.connexions.get(token) !== conn) return;
+      if (data.v !== ui.partie.version) conn.send(H.vuePour(ui.partie, token, connectesHote()));
     },
     deconnexion(conn) {
       const token = conn.metadata && conn.metadata.token;
@@ -333,6 +340,9 @@ function lancerJoueur(code, nom) {
     perdu() {
       ui.connecte = false;
       render();
+    },
+    version() {
+      return ui.vue?.v;
     },
     etape(texte) {
       if (ui.connecte) return;
@@ -626,7 +636,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.6.1';
+const VERSION = '0.6.2';
 
 function render() {
   let html;

@@ -353,3 +353,14 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 .table-salon .place.glisse { z-index: 5; transition: none; }
 .table-salon .place.glisse .siege { transform: scale(1.3); cursor: grabbing; }
 .table-salon .siege.moi .nom-place { color: var(--parchemin); font-weight: 700; }
+
+/* Tavernier / Aveugle : la carte voyage de sa place au centre, puis se retourne */
+.decouverte .table-ronde { margin-top: 0; }
+.decouverte .siege.vide img { opacity: 0; }
+.voyage { position: absolute; z-index: 6; aspect-ratio: 1; transform: translate(-50%, -50%); perspective: 900px; left: 50%; top: 50%; width: 56cqw; animation: vers-centre 1s cubic-bezier(.5, 0, .2, 1) .3s both; }
+.voyage.jeton { width: 36cqw; }
+.voyage .retournement { animation: retourne .9s cubic-bezier(.3,.7,.3,1) 1.4s both; }
+@keyframes vers-centre { from { left: var(--x0); top: var(--y0); width: var(--t0); } }
+.decouverte .texte-decouverte { animation-delay: 2.2s; }
+.decouverte.sans-anim .voyage { animation: none; }
+.ma-carte .pouvoir { font-size: .85rem; color: var(--doux); margin: 4px 0 0; }

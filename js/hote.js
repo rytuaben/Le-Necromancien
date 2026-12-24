@@ -1,8 +1,8 @@
 // État de la partie tenu par le téléphone de l'hôte.
 // Fonctions pures autant que possible, pour pouvoir les tester sans navigateur.
 
-import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.6.1';
-import { vueJeu } from './moteur.js?v=0.6.1';
+import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.6.2';
+import { vueJeu } from './moteur.js?v=0.6.2';
 
 export const MAX_JOUEURS = 18;
 export const MIN_JOUEURS_CONSEILLE = 6;
@@ -149,6 +149,7 @@ export function vuePour(partie, token, connectes) {
   const moi = partie.joueurs.find((j) => j.token === token);
   return {
     t: 'etat',
+    v: partie.version || 0,
     code: partie.code,
     phase: partie.phase,
     moi: moi ? { nom: moi.nom, role: moi.role, place: partie.joueurs.indexOf(moi) } : null,

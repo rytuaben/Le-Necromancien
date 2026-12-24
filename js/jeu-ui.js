@@ -1,7 +1,7 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole } from './roles.js?v=0.6.1';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.6.2';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -19,19 +19,22 @@ function minuteur(etape) {
 // Table ronde vue depuis ma place : je suis en bas, les autres suivent dans le sens des aiguilles
 // d'une montre (mon voisin de gauche est donc à gauche de l'écran), comme autour de la vraie table.
 // `siege(i)` renvoie le contenu d'une place ; `moi` est ma place (index), ou 0 si je n'en ai pas.
-export function tableRonde(n, moi, siege) {
-  if (!n) return '';
+export function positionPlace(n, moi, i) {
   const taille = Math.min(21, Math.max(10, 150 / n));
   const rayon = 50 - taille * 0.62;
+  const k = (i - (moi ?? 0) + n) % n;
+  const angle = Math.PI / 2 + (k * 2 * Math.PI) / n;
+  return { x: 50 + rayon * Math.cos(angle), y: 50 + rayon * Math.sin(angle), taille };
+}
+
+export function tableRonde(n, moi, siege, centre = '') {
+  if (!n) return '';
   const places = [];
   for (let i = 0; i < n; i++) {
-    const k = (i - (moi ?? 0) + n) % n;
-    const angle = Math.PI / 2 + (k * 2 * Math.PI) / n;
-    const x = 50 + rayon * Math.cos(angle);
-    const y = 50 + rayon * Math.sin(angle);
+    const { x, y, taille } = positionPlace(n, moi, i);
     places.push(`<div class="place" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--taille:${taille.toFixed(2)}cqw">${siege(i)}</div>`);
   }
-  return `<div class="table-ronde"><div class="plateau"></div>${places.join('')}</div>`;
+  return `<div class="table-ronde"><div class="plateau"></div>${places.join('')}${centre}</div>`;
 }
 
 // Choix d'un ou plusieurs joueurs, sur la table ronde. Les joueurs non sélectionnables restent
@@ -76,6 +79,7 @@ function maCarte(vue) {
       </div>
       <div class="description" data-description>
         <strong>${esc(m.nomRole)}</strong> · ${m.etat === 'infecte' ? 'infecté' : m.etat === 'folie' ? 'en folie' : 'sain'}${m.vivant ? '' : ' · mort'}
+        <p class="pouvoir">${esc(ROLE_PAR_ID[m.carte || m.role]?.pouvoir || '')}${m.role === 'necromancien' && m.carte === 'fille-de-joie' ? ' Tu détiens maintenant le pouvoir du Nécromancien : chaque nuit, tu infectes un joueur sain.' : ''}</p>
         <div class="jetons">${jetons.map((n, i) => `<img src="${jeton(n)}" alt="${n}" style="animation-delay:${120 + i * 110}ms">`).join('')}</div>
       </div>
       <span class="astuce">Appuie longuement pour voir ta carte</span>
@@ -84,6 +88,28 @@ function maCarte(vue) {
 
 // Emplacement de l'œil animé (l'œil lui-même vit hors du rendu pour que ses animations ne redémarrent pas).
 const placeOeil = (mode, etat) => `<div class="place-oeil" data-oeil="${mode}" data-etat="${etat || 'sain'}"></div>`;
+
+// La carte (Tavernier) ou le jeton (Aveugle) du joueur choisi quitte sa place, glisse au centre
+// de la table en grandissant, puis se retourne.
+function decouverteSurLaTable(vue, etape) {
+  const n = vue.joueurs.length;
+  const moi = vue.moi?.id ?? 0;
+  const cible = etape.cibleResultat;
+  const face = etape.carte
+    ? `<img class="face recto" src="${imageRole(etape.carte)}" alt="" draggable="false">`
+    : `<img class="face recto" src="${jeton(etape.jeton)}" alt="" draggable="false">`;
+  const dos = etape.carte ? '<img class="face verso" src="cartes/verso.webp" alt="" draggable="false">' : '<div class="face dos-jeton">?</div>';
+  if (cible === null || cible === undefined) {
+    return `<div class="${etape.carte ? 'carte-decouverte' : 'jeton-decouvert'}"><div class="retournement">${dos}${face}</div></div>`;
+  }
+  const p = positionPlace(n, moi, cible);
+  const voyage = `<div class="voyage ${etape.carte ? '' : 'jeton'}" style="--x0:${p.x.toFixed(2)}%;--y0:${p.y.toFixed(2)}%;--t0:${p.taille.toFixed(2)}cqw"><div class="retournement">${dos}${face}</div></div>`;
+  return tableRonde(n, moi, (i) => `
+    <div class="siege inactif ${i === cible ? 'vide' : ''}">
+      <img src="cartes/verso.webp" alt="" draggable="false">
+      <span class="nom-place">${esc(vue.joueurs[i].nom)}</span>
+    </div>`, voyage);
+}
 
 function ecranNuit(vue, etape, selection) {
   const yeuxOuverts = etape.monTour || etape.ouvreLesYeux || (etape.observateur && etape.texte);
@@ -128,14 +154,7 @@ function ecranNuitCorps(vue, etape, selection) {
       <section class="panneau centre">
         <p class="consigne">Résultat</p>
         <div class="decouverte" data-anim="decouverte-${etape.id}">
-          ${etape.carte ? `<div class="carte-decouverte"><div class="retournement">
-            <img class="face verso" src="cartes/verso.webp" alt="" draggable="false">
-            <img class="face recto" src="${imageRole(etape.carte)}" alt="" draggable="false">
-          </div></div>` : ''}
-          ${etape.jeton ? `<div class="jeton-decouvert"><div class="retournement">
-            <div class="face dos-jeton">?</div>
-            <img class="face recto" src="${jeton(etape.jeton)}" alt="" draggable="false">
-          </div></div>` : ''}
+          ${decouverteSurLaTable(vue, etape)}
           <p class="grand texte-decouverte">${esc(etape.texte)}</p>
         </div>
         <button class="btn" data-action="vu">J'ai vu, je me rendors</button>
