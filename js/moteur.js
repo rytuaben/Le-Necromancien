@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.5.4';
+import { ROLE_PAR_ID } from './roles.js?v=0.5.5';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -156,8 +156,8 @@ function etapeDeNuit(partie, cle, options = {}) {
       role: null,
       voix: 'Tout le monde ouvre les yeux et regarde son téléphone, sans lever la tête.',
       voixFin: 'Fermez les yeux.',
-      acteurs: [],
-      duree: 7000,
+      // Ben (24/12) : chacun coche « j'ai pris conscience de mon état » ; on continue quand tous l'ont fait.
+      acteurs: vivants(partie).map((x) => x.token),
       verification: true,
     };
   }
@@ -308,6 +308,12 @@ export function repondre(partie, token, reponse = {}) {
 
   const choix = Array.isArray(reponse.cibles) ? [...new Set(reponse.cibles)] : [];
   const valides = (liste) => choix.every((t) => liste.includes(t));
+
+  if (e.type === 'nuit' && e.verification) {
+    e.reponses[token] = true;
+    if (Object.keys(e.reponses).length >= e.acteurs.length) suivante(partie);
+    return { ok: true };
+  }
 
   if (e.type === 'nuit') {
     if (e.role === 'sorciere') return repondreSorciere(partie, e, token, reponse);
