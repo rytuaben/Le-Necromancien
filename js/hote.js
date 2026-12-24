@@ -1,17 +1,18 @@
 // État de la partie tenu par le téléphone de l'hôte.
 // Fonctions pures autant que possible, pour pouvoir les tester sans navigateur.
 
-import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.7.0';
-import { vueJeu } from './moteur.js?v=0.7.0';
+import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.7.1';
+import { vueJeu } from './moteur.js?v=0.7.1';
+import { PROFILS, profilValide, profilAuHasard } from './profils.js?v=0.7.1';
 
 export const MAX_JOUEURS = 18;
 export const MIN_JOUEURS_CONSEILLE = 6;
 
-export function creerPartie(code, tokenHote, nomHote, pronom = 'il') {
+export function creerPartie(code, tokenHote, nomHote, pronom = 'il', profil = null) {
   return {
     code,
     phase: 'salon', // 'salon' puis 'cartes' (la partie elle-même arrivera à l'étape 3)
-    joueurs: [{ token: tokenHote, nom: nomHote, pronom: pronom === 'elle' ? 'elle' : 'il', estHote: true, role: null }],
+    joueurs: [{ token: tokenHote, nom: nomHote, pronom: pronom === 'elle' ? 'elle' : 'il', profil: profilValide(profil) || profilAuHasard(), estHote: true, role: null }],
     composition: {},
   };
 }
@@ -21,11 +22,12 @@ function nomNormalise(nom) {
 }
 
 // Un joueur demande à entrer. Renvoie { ok: true } ou { ok: false, raison }.
-export function accueillir(partie, token, nom, pronom) {
+export function accueillir(partie, token, nom, pronom, profil) {
   pronom = pronom === 'elle' ? 'elle' : 'il';
+  profil = profilValide(profil) || profilAuHasard();
   const existant = partie.joueurs.find((j) => j.token === token);
   if (existant) {
-    if (partie.phase === 'salon') existant.pronom = pronom;
+    if (partie.phase === 'salon') { existant.pronom = pronom; existant.profil = profil; }
     return { ok: true, retour: true };
   }
 
@@ -40,7 +42,7 @@ export function accueillir(partie, token, nom, pronom) {
   if (partie.joueurs.some((j) => nomNormalise(j.nom) === nomNormalise(nom))) {
     return { ok: false, raison: `Le prénom « ${nom} » est déjà pris.` };
   }
-  partie.joueurs.push({ token, nom, pronom, estHote: false, role: null });
+  partie.joueurs.push({ token, nom, pronom, profil, estHote: false, role: null });
   return { ok: true, retour: false };
 }
 
@@ -53,7 +55,7 @@ export function fixerBots(partie, total) {
   while (partie.joueurs.length < total) {
     let nom = `Bot ${n}`;
     while (partie.joueurs.some((j) => nomNormalise(j.nom) === nomNormalise(nom))) nom = `Bot ${++n}`;
-    partie.joueurs.push({ token: `bot-${n}`, nom, estHote: false, estBot: true, role: null });
+    partie.joueurs.push({ token: `bot-${n}`, nom, profil: PROFILS[n % PROFILS.length].id, estHote: false, estBot: true, role: null });
     n++;
   }
 }
@@ -160,6 +162,7 @@ export function vuePour(partie, token, connectes) {
     jeu: partie.phase === 'jeu' ? vueJeu(partie, token) : null,
     joueurs: partie.joueurs.map((j) => ({
       nom: j.nom,
+      profil: j.profil,
       estHote: j.estHote,
       estBot: !!j.estBot,
       connecte: j.estHote || j.estBot || connectes.has(j.token),

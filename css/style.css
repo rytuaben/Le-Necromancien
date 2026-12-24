@@ -249,8 +249,8 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 .oeil[data-blanc="folie"] .blanc { fill: #f2b4a0; }
 .oeil[data-blanc="necro"] .blanc { fill: #f2d04a; }
 .oeil[data-blanc="mort"] .blanc { fill: #e6dccf; }
-.oeil .paupiere, .oeil .clignement { fill: #0a0d18; }
-.oeil .contour { opacity: 0; transition: opacity 0.6s ease; }
+.oeil .paupiere, .oeil .clignement { fill: #000; }
+.oeil .contour { opacity: 1; }
 .oeil.ouvert .contour { opacity: 1; }
 /* Couleur de l'iris selon l'état, comme les jetons */
 .oeil .iris { fill: #0d3f6e; transition: fill 0.8s ease; }
@@ -258,8 +258,8 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 .oeil[data-etat="folie"] .iris { fill: #920a0a; }
 .oeil .clignement.haut { transform: translateY(-36px); }
 .oeil .clignement.bas { transform: translateY(36px); }
-.oeil.ouvert .clignement.haut { animation: cligne 6s 6s infinite; }
-.oeil.ouvert .clignement.bas { animation: cligne-bas 6s 6s infinite; }
+.oeil.ouvert .clignement.haut { animation: cligne 4s 4.5s infinite; }
+.oeil.ouvert .clignement.bas { animation: cligne-bas 4s 4.5s infinite; }
 .oeil.ouvert .regard { animation: regarde 8s ease-in-out 1s infinite; }
 @keyframes cligne { 0%, 92%, 100% { transform: translateY(-36px); } 95% { transform: translateY(0); } }
 @keyframes cligne-bas { 0%, 92%, 100% { transform: translateY(36px); } 95% { transform: translateY(0); } }
@@ -308,8 +308,12 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 .revelation.sans-anim .carte-mort .recto { filter: grayscale(1) brightness(0.8) contrast(1.05); }
 .revelation.sans-anim .annonce-mort { opacity: 1; }
 .annonce-mort.eclipse { animation-delay: 4.4s; font-style: italic; color: #d9b3ff; }
-.oeil svg { opacity: 0; transition: opacity 0.5s ease; }
-.oeil.ouvert svg { opacity: 1; }
+.oeil svg { opacity: 1; }
+/* Ben : à la fin d'un tour, l'œil se rendort (paupières qui tombent, un dernier sursaut, puis fermé). */
+.oeil.rendort .paupiere.haut { animation: rendort-haut 2s ease-in-out both; }
+.oeil.rendort .paupiere.bas { animation: rendort-bas 2s ease-in-out both; }
+@keyframes rendort-haut { 0% { transform: translateY(-36px); } 35% { transform: translateY(-12px); } 50% { transform: translateY(-18px); } 75% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
+@keyframes rendort-bas { 0% { transform: translateY(36px); } 35% { transform: translateY(12px); } 50% { transform: translateY(18px); } 75% { transform: translateY(6px); } 100% { transform: translateY(0); } }
 
 /* Comportement de la pupille selon l'état */
 .oeil .pupille { transform-box: fill-box; transform-origin: center; }
@@ -440,3 +444,14 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 .siege .marque { position: absolute; right: -8%; top: -8%; width: 42% !important; aspect-ratio: 1; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
 .choix-pronom { display: flex; align-items: center; gap: 18px; margin-top: 10px; color: var(--doux); font-size: .95rem; }
 .choix-pronom .case { margin: 0; }
+
+/* Profils : initiale sur un dégradé diagonal, cadre noir comme les jetons */
+.avatar { width: 100%; aspect-ratio: 1; border-radius: 12%; border: max(2px, 4%) solid #000; box-sizing: border-box; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.avatar span { font-family: Georgia, "Times New Roman", serif; font-weight: bold; font-size: calc(var(--taille, 20cqw) * 0.55); line-height: 1; color: #ffd9b4; text-shadow: 0 2px 0 rgba(0,0,0,.55); }
+.siege.mort .avatar { filter: grayscale(1); }
+.decouverte .siege.vide .avatar { opacity: 0; }
+.choix-profil { display: grid; grid-template-columns: repeat(5, 56px); justify-content: space-between; row-gap: 10px; margin-top: 8px; }
+.choix-profil .pastille { display: block; flex: 0 0 auto; width: 56px; height: 56px; margin: 0; padding: 0; cursor: pointer; position: relative; }
+.pastille input { position: absolute; opacity: 0; pointer-events: none; }
+.choix-profil .pastille span { width: 100%; height: 100%; box-sizing: border-box; display: grid; place-items: center; border-radius: 12%; border: 3px solid #000; font-family: Georgia, serif; font-weight: bold; font-size: 1.4rem; color: #ffd9b4; text-shadow: 0 2px 0 rgba(0,0,0,.55); transition: transform .15s ease; }
+.pastille input:checked + span { outline: 3px solid #ffd9b4; outline-offset: 2px; transform: scale(1.06); }
