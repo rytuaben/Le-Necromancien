@@ -1,7 +1,7 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole } from './roles.js?v=0.5.3';
+import { imageRole } from './roles.js?v=0.5.4';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -65,7 +65,7 @@ function maCarte(vue) {
 const placeOeil = (mode, etat) => `<div class="place-oeil" data-oeil="${mode}" data-etat="${etat || 'sain'}"></div>`;
 
 function ecranNuit(vue, etape, selection) {
-  const yeuxOuverts = etape.monTour || etape.ouvreLesYeux || (etape.observateur && etape.texte);
+  const yeuxOuverts = etape.monTour || etape.ouvreLesYeux || etape.verifie || (etape.observateur && etape.texte);
   // La Fille de joie saine peut espionner pendant le tour du Nécromancien : l'œil s'entrouvre.
   const espionne = !yeuxOuverts && vue.moi?.vivant && vue.moi.role === 'fille-de-joie' && vue.moi.etat === 'sain' && etape.role === 'necromancien';
   return placeOeil(yeuxOuverts ? 'ouvert' : espionne ? 'entrouvert' : 'ferme', vue.moi?.etat) + (yeuxOuverts ? monEtat(vue, etape) : '') + ecranNuitCorps(vue, etape, selection);
@@ -87,6 +87,14 @@ function monEtat(vue, etape) {
 }
 
 function ecranNuitCorps(vue, etape, selection) {
+  if (etape.verifie) {
+    return `
+      <section class="panneau centre">
+        <p class="grand">Regarde ton état, garde la tête baissée,</p>
+        <p class="grand">puis referme les yeux.</p>
+        <p class="note">Cache ton écran contre toi.</p>
+      </section>`;
+  }
   if (etape.type === 'resultat' && etape.monTour) {
     return `
       <section class="panneau centre">
