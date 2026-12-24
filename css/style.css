@@ -335,8 +335,36 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 .decouverte.sans-anim .texte-decouverte { opacity: 1; }
 @keyframes grandit { from { transform: scale(.45); opacity: .3; } to { transform: none; opacity: 1; } }
 /* Potion qui se retourne quand la Sorcière l'utilise */
-.potion.retourne img { animation: potion-retourne .8s ease both; }
-@keyframes potion-retourne { 0% { transform: rotateY(0); } 50% { transform: rotateY(90deg); } 100% { transform: rotateY(0); } }
+/* Potion utilisée : le jeton tremble, le liquide se vide vers le bas en bouillonnant, il reste la fiole vide */
+.potion-jeton { position: relative; display: block; width: 72px; min-width: 72px; height: 72px; min-height: 72px; flex: none; }
+.potion-jeton img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 8px; }
+.potion-jeton .plein { clip-path: inset(0 0 0 0); }
+.potion-jeton .bulle { position: absolute; left: 50%; top: 55%; width: 9px; height: 9px; border-radius: 50%; opacity: 0; pointer-events: none; background: #ffd9b4; }
+.potion[data-potion="soin"] .bulle { background: #6fb3ff; }
+.potion[data-potion="mort"] .bulle { background: #2b2119; box-shadow: 0 0 0 1px #c9b48a; }
+.potion[data-potion="infection"] .bulle { background: #8fe07a; }
+.potion.utilisee .potion-jeton { animation: potion-secoue 1.8s ease both; }
+.potion.utilisee .plein { animation: potion-vide 1s cubic-bezier(.5, 0, .4, 1) .45s both; }
+.potion.utilisee .bulle { animation: potion-bulle .9s ease-out both; }
+.potion.utilisee .bulle:nth-of-type(1) { --dx: -26px; --dy: -46px; animation-delay: .45s; }
+.potion.utilisee .bulle:nth-of-type(2) { --dx: 22px; --dy: -54px; animation-delay: .55s; }
+.potion.utilisee .bulle:nth-of-type(3) { --dx: -8px; --dy: -64px; animation-delay: .65s; width: 6px; height: 6px; }
+.potion.utilisee .bulle:nth-of-type(4) { --dx: 30px; --dy: -30px; animation-delay: .75s; width: 7px; height: 7px; }
+.potion.utilisee .bulle:nth-of-type(5) { --dx: -32px; --dy: -24px; animation-delay: .85s; width: 5px; height: 5px; }
+.potion.utilisee .bulle:nth-of-type(6) { --dx: 6px; --dy: -40px; animation-delay: .95s; }
+@keyframes potion-secoue {
+  0% { transform: none; }
+  8% { transform: scale(1.18) rotate(-7deg); }
+  16% { transform: scale(1.18) rotate(7deg); }
+  24% { transform: scale(1.18) rotate(-5deg); }
+  32% { transform: scale(1.18) rotate(4deg); }
+  60% { transform: scale(1.12) rotate(0); }
+  78% { transform: scale(.94); }
+  90% { transform: scale(1.04); }
+  100% { transform: none; }
+}
+@keyframes potion-vide { from { clip-path: inset(0 0 0 0); filter: brightness(1.4); } to { clip-path: inset(100% 0 0 0); filter: brightness(1); } }
+@keyframes potion-bulle { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.2); } }
 .siege.cible, .siege.cible.choisie, .siege.cible.actuel { background: none; border: 0; padding: 0; box-shadow: none; width: 100%; color: var(--texte); font: inherit; }
 
 /* Parallaxe : la pupille glisse un peu plus loin que l'iris, vers le bord où l'œil regarde */
@@ -364,3 +392,15 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 .decouverte .texte-decouverte { animation-delay: 2.2s; }
 .decouverte.sans-anim .voyage { animation: none; }
 .ma-carte .pouvoir { font-size: .85rem; color: var(--doux); margin: 4px 0 0; }
+
+/* Mort : œil mi-clos, iris pâle, sans pupille, qui bouge à peine */
+.oeil.mort svg { opacity: .85; }
+.oeil.mort .contour { opacity: 1; stroke: #555; }
+.oeil.mort .paupiere.haut { transform: translateY(-12px); }
+.oeil.mort .paupiere.bas { transform: translateY(14px); }
+.oeil.mort .iris { fill: #b9b4ad; }
+.oeil.mort .pupille { display: none; }
+.oeil.mort .regard { animation: mort-regard 9s ease-in-out infinite; }
+@keyframes mort-regard { 0%, 100% { transform: translate(-1.5px, 1px); } 50% { transform: translate(1.5px, 2px); } }
+.mini-carte.morte img { filter: grayscale(1) brightness(.8); }
+.ma-carte .description .jetons img:first-child { transition: filter .3s; }

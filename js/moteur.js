@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.6.5';
+import { ROLE_PAR_ID } from './roles.js?v=0.6.6';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -752,6 +752,10 @@ export function vueJeu(partie, token) {
   const monTour = !!(e && (e.acteurs || []).includes(token) && (e.reponses[token] === undefined || e.type === 'vote'));
   const observateur = !!(e && (e.observateurs || []).includes(token));
   const infecte = moi && (moi.etat === 'infecte');
+  // Ben (24/12) : un mort de la nuit ne l'apprend (comme les autres) qu'au réveil.
+  const pendantLaNuit = jeu.file.some((it) => it.type === 'matin');
+  const mortsCaches = new Set(pendantLaNuit ? (jeu.ctx?.morts || []).map((m) => m.token) : []);
+  const vivantVu = (x) => x.vivant || mortsCaches.has(x.token);
   const vue = {
     nuit: jeu.nuit,
     jour: jeu.jour,
@@ -761,7 +765,7 @@ export function vueJeu(partie, token) {
     joueurs: partie.joueurs.map((x) => ({
       id: partie.joueurs.indexOf(x),
       nom: x.nom,
-      vivant: x.vivant,
+      vivant: vivantVu(x),
       estMaire: jeu.maire === x.token,
       roleRevele: x.revele || jeu.vainqueur ? nomRole(x) : null,
       carteRevelee: x.revele || jeu.vainqueur ? carteDe(x) : null,
@@ -773,7 +777,7 @@ export function vueJeu(partie, token) {
       carte: carteDe(moi),
       nomRole: nomRole(moi),
       etat: moi.etat,
-      vivant: moi.vivant,
+      vivant: vivantVu(moi),
       infos: moi.infos,
     } : null,
     etape: e ? {
