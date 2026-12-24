@@ -1,11 +1,11 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.5.6';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.5.6';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.5.6';
-import * as H from './hote.js?v=0.5.6';
-import * as M from './moteur.js?v=0.5.6';
-import { choixBot } from './bots.js?v=0.5.6';
-import { ecranJeu, jetonEtat } from './jeu-ui.js?v=0.5.6';
-import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.5.6';
+import qrcode from '../vendor/qrcode.mjs?v=0.6.0';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.0';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.0';
+import * as H from './hote.js?v=0.6.0';
+import * as M from './moteur.js?v=0.6.0';
+import { choixBot } from './bots.js?v=0.6.0';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.0';
+import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.6.0';
 
 const $app = document.getElementById('app');
 
@@ -136,6 +136,11 @@ function lancerHote(partie) {
         conn.metadata = { token: data.token };
         ui.connexions.set(data.token, conn);
         diffuser();
+      } else if (data.t === 'place') {
+        // Un joueur indique qui est assis juste à sa droite.
+        const token = conn.metadata && conn.metadata.token;
+        const voisin = ui.partie.joueurs[Number(data.aDroite)];
+        if (token && voisin && H.placer(ui.partie, token, voisin.token)) diffuser();
       } else if (data.t === 'action') {
         const token = conn.metadata && conn.metadata.token;
         if (!token || ui.connexions.get(token) !== conn) return;
@@ -405,6 +410,31 @@ function vueAccueil() {
   `;
 }
 
+// Aperçu de la table au salon, et choix de sa place (qui est assis juste à ma droite).
+function placesAutourDeLaTable(joueurs, moi, { hote = false } = {}) {
+  const n = joueurs.length;
+  if (n < 2) return '';
+  const table = tableRonde(n, moi, (i) => `
+    <div class="siege ${i === moi ? 'moi' : ''}">
+      <img src="cartes/verso.webp" alt="" draggable="false">
+      <span class="nom-place">${esc(joueurs[i].nom)}</span>
+      ${i === moi ? '<span class="etiquette">toi</span>' : ''}
+    </div>`);
+  const droite = (moi - 1 + n) % n;
+  const options = joueurs.map((j, i) => (i === moi ? '' : `<option value="${i}" ${i === droite ? 'selected' : ''}>${esc(j.nom)}</option>`)).join('');
+  return `
+    <section class="panneau">
+      <h2>Autour de la table</h2>
+      <p class="note">Placez-vous comme autour de la vraie table : chaque écran montrera les joueurs dans cet ordre, vus depuis ta place.</p>
+      <div class="ligne choix-place">
+        <label for="a-droite">Qui est assis juste à ta droite ?</label>
+        <select id="a-droite" data-action="place">${options}</select>
+      </div>
+      ${table}
+      ${hote ? '<p class="note">Tu peux aussi décaler un joueur (ou un bot) avec les flèches de la liste.</p>' : ''}
+    </section>`;
+}
+
 function listeJoueurs(joueurs, { retirable = false, rolesBots = false } = {}) {
   return `
     <ul class="joueurs">
@@ -414,6 +444,7 @@ function listeJoueurs(joueurs, { retirable = false, rolesBots = false } = {}) {
           <span class="nom">${esc(j.nom)}</span>
           ${j.estHote ? '<span class="etiquette">hôte</span>' : ''}
           ${j.estBot ? `<span class="etiquette bot">bot${rolesBots && j.role ? ` · ${esc(ROLE_PAR_ID[j.role].nom)}` : ''}</span>` : ''}
+          ${retirable ? `<button class="mini" data-action="decaler" data-token="${esc(j.token)}" data-delta="-1" aria-label="Avancer ${esc(j.nom)} d'une place">◀</button><button class="mini" data-action="decaler" data-token="${esc(j.token)}" data-delta="1" aria-label="Reculer ${esc(j.nom)} d'une place">▶</button>` : ''}
           ${retirable && !j.estHote ? `<button class="mini" data-action="retirer" data-token="${esc(j.token)}" aria-label="Retirer ${esc(j.nom)}">✕</button>` : ''}
         </li>`).join('')}
     </ul>
@@ -508,6 +539,7 @@ function vueHote() {
       <h2>Joueurs <span class="compteur">${p.joueurs.length}</span></h2>
       ${listeJoueurs(joueurs, { retirable: true })}
     </section>
+    ${placesAutourDeLaTable(p.joueurs, p.joueurs.findIndex((j) => j.estHote), { hote: true })}
     <section class="panneau">
       <label class="case">
         <input type="checkbox" data-action="mode-test" ${nbBots ? 'checked' : ''}>
@@ -591,11 +623,12 @@ function vueJoueur() {
       <h2>Joueurs <span class="compteur">${v.joueurs.length}</span></h2>
       ${listeJoueurs(v.joueurs)}
     </section>
+    ${placesAutourDeLaTable(v.joueurs, v.moi?.place ?? 0)}
     <section class="panneau"><button class="btn secondaire" data-action="quitter">Quitter la partie</button></section>
   `;
 }
 
-const VERSION = '0.5.6';
+const VERSION = '0.6.0';
 
 function render() {
   let html;
@@ -619,7 +652,7 @@ const OEIL_SVG = `
     <g class="regard">
       <circle class="iris" r="19"/>
       <circle r="19" fill="none" stroke="#000" stroke-width="3"/>
-      <path class="pupille" d="M0 -13 L4 0 L0 13 L-4 0Z" fill="#000"/>
+      <g class="parallaxe"><path class="pupille" d="M0 -13 L4 0 L0 13 L-4 0Z" fill="#000"/></g>
     </g>
     <path class="paupiere haut" d="M-62 -36 H62 V0 H-62Z"/>
     <path class="paupiere bas" d="M-62 0 H62 V36 H-62Z"/>
@@ -737,6 +770,20 @@ const actions = {
     if (ui.partie.joueurs.length > 1 && !confirm('Fermer la partie pour tout le monde ?')) return;
     quitterHote();
   },
+  place(el) {
+    const aDroite = Number(el.value);
+    if (ui.ecran === 'hote') {
+      const p = ui.partie;
+      const moi = p.joueurs.find((j) => j.estHote);
+      const voisin = p.joueurs[aDroite];
+      if (voisin && H.placer(p, moi.token, voisin.token)) diffuser();
+    } else if (ui.lien) {
+      ui.lien.envoyer({ t: 'place', aDroite });
+    }
+  },
+  decaler(el) {
+    if (H.decaler(ui.partie, el.dataset.token, Number(el.dataset.delta))) diffuser();
+  },
   retirer(el) {
     const token = el.dataset.token;
     const conn = ui.connexions.get(token);
@@ -786,7 +833,17 @@ const actions = {
   },
   valider() {
     const vue = vueCourante();
-    if (vue?.etape?.role === 'sorciere' && vue.etape.type === 'nuit') envoyerAction({ potion: selection.potion, cibles: selection.ids });
+    if (vue?.etape?.role === 'sorciere' && vue.etape.type === 'nuit') {
+      // Le jeton de la potion utilisée se retourne (côté « usée ») avant l'envoi.
+      const reponse = { potion: selection.potion, cibles: selection.ids };
+      const bouton = $app.querySelector(`.potion[data-potion="${selection.potion}"]`);
+      const img = bouton?.querySelector('img');
+      if (!img) return envoyerAction(reponse);
+      bouton.classList.add('retourne');
+      $app.querySelectorAll('[data-action="valider"], [data-action="rien"]').forEach((b) => { b.disabled = true; });
+      setTimeout(() => { img.src = `jetons/potion-${selection.potion}-usee.webp`; }, 400);
+      setTimeout(() => envoyerAction(reponse), 1100);
+    }
     else envoyerAction({ cibles: selection.ids });
   },
   rien() {
@@ -870,9 +927,16 @@ const actions = {
   },
 };
 
+$app.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.tagName !== 'SELECT' || !el.dataset.action) return;
+  const action = actions[el.dataset.action];
+  if (action) action(el);
+});
+
 $app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
-  if (!el || el.disabled) return;
+  if (!el || el.disabled || el.tagName === 'SELECT') return;
   const action = actions[el.dataset.action];
   if (action) action(el);
 });

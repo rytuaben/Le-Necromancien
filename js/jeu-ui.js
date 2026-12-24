@@ -1,7 +1,7 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole } from './roles.js?v=0.5.6';
+import { imageRole } from './roles.js?v=0.6.0';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -16,21 +16,42 @@ function minuteur(etape) {
   return `<p class="minuteur" data-fin="${fin}"></p>`;
 }
 
+// Table ronde vue depuis ma place : je suis en bas, les autres suivent dans le sens des aiguilles
+// d'une montre (mon voisin de gauche est donc à gauche de l'écran), comme autour de la vraie table.
+// `siege(i)` renvoie le contenu d'une place ; `moi` est ma place (index), ou 0 si je n'en ai pas.
+export function tableRonde(n, moi, siege) {
+  if (!n) return '';
+  const taille = Math.min(21, Math.max(10, 150 / n));
+  const rayon = 50 - taille * 0.62;
+  const places = [];
+  for (let i = 0; i < n; i++) {
+    const k = (i - (moi ?? 0) + n) % n;
+    const angle = Math.PI / 2 + (k * 2 * Math.PI) / n;
+    const x = 50 + rayon * Math.cos(angle);
+    const y = 50 + rayon * Math.sin(angle);
+    places.push(`<div class="place" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--taille:${taille.toFixed(2)}cqw">${siege(i)}</div>`);
+  }
+  return `<div class="table-ronde"><div class="plateau"></div>${places.join('')}</div>`;
+}
+
+// Choix d'un ou plusieurs joueurs, sur la table ronde. Les joueurs non sélectionnables restent
+// à leur place (grisés) pour que le cercle corresponde toujours à ce qu'on voit devant soi.
 function listeCibles(vue, ids, selection, max, actuel = null, verts = null) {
-  const tous = verts?.length ? [...new Set([...ids, ...verts])].sort((a, b) => a - b) : ids;
-  return `
-    <ul class="cibles">
-      ${tous.map((id) => {
-        const choisi = selection.ids.includes(id);
-        const j = vue.joueurs[id];
-        if (verts?.includes(id) && !ids.includes(id)) {
-          return `<li><button class="cible infecte" disabled>${esc(j.nom)} <span class="etiquette">infecté</span></button></li>`;
-        }
-        return `<li><button class="cible ${choisi ? 'choisie' : ''} ${id === actuel ? 'actuel' : ''}" data-action="choisir" data-id="${id}" data-max="${max}">
-          ${esc(j.nom)}${j.estMaire ? ' <span class="etiquette">maire</span>' : ''}${id === vue.moi?.id ? ' <span class="etiquette">toi</span>' : ''}
-        </button></li>`;
-      }).join('')}
-    </ul>`;
+  const moi = vue.moi?.id ?? 0;
+  return tableRonde(vue.joueurs.length, moi, (id) => {
+    const j = vue.joueurs[id];
+    const carte = j.carteRevelee ? imageRole(j.carteRevelee) : 'cartes/verso.webp';
+    const etiquettes = `${j.estMaire ? '<span class="etiquette">maire</span>' : ''}${id === moi ? '<span class="etiquette">toi</span>' : ''}`;
+    const contenu = `<img src="${carte}" alt="" draggable="false"><span class="nom-place">${esc(j.nom)}</span>${etiquettes}`;
+    if (verts?.includes(id)) {
+      return `<div class="siege infecte">${contenu}<span class="etiquette">infecté</span></div>`;
+    }
+    if (!ids.includes(id)) {
+      return `<div class="siege inactif ${j.vivant ? '' : 'mort'}">${contenu}</div>`;
+    }
+    const choisi = selection.ids.includes(id);
+    return `<button class="siege cible ${choisi ? 'choisie' : ''} ${id === actuel ? 'actuel' : ''}" data-action="choisir" data-id="${id}" data-max="${max}">${contenu}</button>`;
+  });
 }
 
 // Mon identité, visible seulement en gardant le doigt appuyé (comme la carte au salon).
@@ -106,9 +127,17 @@ function ecranNuitCorps(vue, etape, selection) {
     return `
       <section class="panneau centre">
         <p class="consigne">Résultat</p>
-        ${etape.carte ? `<img class="resultat-img" src="${imageRole(etape.carte)}" alt="">` : ''}
-        ${etape.jeton ? `<img class="resultat-img jeton" src="${jeton(etape.jeton)}" alt="">` : ''}
-        <p class="grand">${esc(etape.texte)}</p>
+        <div class="decouverte" data-anim="decouverte-${etape.id}">
+          ${etape.carte ? `<div class="carte-decouverte"><div class="retournement">
+            <img class="face verso" src="cartes/verso.webp" alt="" draggable="false">
+            <img class="face recto" src="${imageRole(etape.carte)}" alt="" draggable="false">
+          </div></div>` : ''}
+          ${etape.jeton ? `<div class="jeton-decouvert"><div class="retournement">
+            <div class="face dos-jeton">?</div>
+            <img class="face recto" src="${jeton(etape.jeton)}" alt="" draggable="false">
+          </div></div>` : ''}
+          <p class="grand texte-decouverte">${esc(etape.texte)}</p>
+        </div>
         <button class="btn" data-action="vu">J'ai vu, je me rendors</button>
       </section>`;
   }
@@ -119,7 +148,7 @@ function ecranNuitCorps(vue, etape, selection) {
         <p class="consigne">${esc(etape.consigne)}</p>
         ${etape.infectesVisibles ? '<p class="note">Infectés encore en vie :</p>' : ''}
         ${listeCibles(vue, etape.cibles, selection, etape.nb, null, etape.dejaInfectes)}
-        <button class="btn" data-action="valider" ${selection.ids.length === etape.nb ? '' : 'disabled'}>Valider</button>
+        <button class="btn" data-action="valider" ${selection.ids.length === etape.nb ? '' : 'disabled'}>${['tavernier', 'aveugle'].includes(etape.role) ? 'Révéler' : 'Valider'}</button>
         ${etape.optionnel ? '<button class="btn secondaire" data-action="rien">Ne rien faire</button>' : ''}
       </section>`;
   }
