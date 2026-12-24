@@ -308,7 +308,9 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 .revelation.sans-anim .carte-mort .recto { filter: grayscale(1) brightness(0.8) contrast(1.05); }
 .revelation.sans-anim .annonce-mort { opacity: 1; }
 .annonce-mort.eclipse { animation-delay: 4.4s; font-style: italic; color: #d9b3ff; }
-.oeil svg { opacity: 1; }
+/* Ben : une fois fermé, l'œil disparaît en fondu (après s'être rendormi). */
+.oeil svg { opacity: 0; transition: opacity 0.8s ease 0.3s; }
+.oeil.ouvert svg, .oeil.entrouvert svg, .oeil.rendort svg { opacity: 1; transition: opacity 0.3s ease; }
 /* Ben : à la fin d'un tour, l'œil se rendort (paupières qui tombent, un dernier sursaut, puis fermé). */
 .oeil.rendort .paupiere.haut { animation: rendort-haut 2s ease-in-out both; }
 .oeil.rendort .paupiere.bas { animation: rendort-bas 2s ease-in-out both; }

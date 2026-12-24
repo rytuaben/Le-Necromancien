@@ -27,6 +27,6 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 // La carte du joueur : son initiale sur son dégradé.
 export function avatar(nom, profil) {
-  const initiale = (String(nom || '?').trim()[0] || '?').toLocaleUpperCase('fr-BE');
+  const initiale = (String(nom || '?').trim().replace(/^Bot\s+/, '')[0] || '?').toLocaleUpperCase('fr-BE');
   return `<div class="avatar" style="${styleProfil(profil)}"><span>${esc(initiale)}</span></div>`;
 }
