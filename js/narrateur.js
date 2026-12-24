@@ -1,6 +1,6 @@
 // Voix du narrateur, jouée par le téléphone de l'hôte : enregistrements de Ben, sinon synthèse vocale.
 
-import { PHRASES, normaliser } from './phrases.js?v=0.6.9';
+import { PHRASES, normaliser } from './phrases.js?v=0.7.0';
 
 let voix = null;
 let actif = true;
@@ -87,16 +87,18 @@ function direSynthese(texte) {
 // ---------- Voix enregistrée (celle de Ben) ----------
 // voix/voix.json liste les phrases enregistrées : { "fichiers": { "01": "voix/01.mp3", ... } }.
 const enregistrements = new Map(); // phrase normalisée -> url
+let urlIntro = null; // discours d'introduction de Ben : { "intro": "voix/intro.mp3" }
 fetch('voix/voix.json', { cache: 'no-cache' })
   .then((r) => (r.ok ? r.json() : null))
   .then((m) => {
+    if (m && m.intro) urlIntro = m.intro;
     if (!m || !m.fichiers) return;
     for (const [num, texte] of PHRASES) if (m.fichiers[num]) enregistrements.set(normaliser(texte), m.fichiers[num]);
   })
   .catch(() => { /* pas d'enregistrements : synthèse vocale */ });
 
 let audioCourant = null;
-function jouer(url) {
+function jouer(url, max = 30000) {
   return new Promise((resolve) => {
     const a = new Audio(url);
     audioCourant = a;
@@ -105,7 +107,7 @@ function jouer(url) {
     a.onended = () => finir(true);
     a.onerror = () => finir(false);
     a.play().catch(() => finir(false));
-    setTimeout(() => finir(true), 30000);
+    setTimeout(() => finir(true), max);
   });
 }
 
@@ -135,6 +137,12 @@ export async function dire(texte) {
     }
   }
   await viderAttente();
+}
+
+// Discours d'introduction (remerciements aux testeurs), joué au lancement si l'hôte l'a activé.
+export async function jouerIntro() {
+  if (!urlIntro || !narrateurActif()) return false;
+  return jouer(urlIntro, 10 * 60 * 1000);
 }
 
 export function taire() {

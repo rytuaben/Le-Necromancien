@@ -1,12 +1,12 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.6.9';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.9';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.9';
-import * as H from './hote.js?v=0.6.9';
-import * as M from './moteur.js?v=0.6.9';
-import { choixBot } from './bots.js?v=0.6.9';
-import { sonMort } from './sons.js?v=0.6.9';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.9';
-import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.6.9';
+import qrcode from '../vendor/qrcode.mjs?v=0.7.0';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.0';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.0';
+import * as H from './hote.js?v=0.7.0';
+import * as M from './moteur.js?v=0.7.0';
+import { choixBot } from './bots.js?v=0.7.0';
+import { sonMort } from './sons.js?v=0.7.0';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.0';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.0';
 
 const $app = document.getElementById('app');
 
@@ -250,6 +250,10 @@ function piloter() {
   if (e.voix) textes.push(e.voix);
   const id = e.id;
   (async () => {
+    if (pilote.intro) {
+      pilote.intro = false;
+      await jouerIntro();
+    }
     for (const t of textes) {
       if (ui.partie?.jeu?.courant?.id !== id) return;
       await dire(t);
@@ -530,6 +534,7 @@ function vueHote() {
       <section class="panneau">
         <h2>Réglages de la partie</h2>
         <label class="case"><input type="checkbox" data-action="reglage" data-cle="gardeUneSeule" ${r.gardeUneSeule ? 'checked' : ''}> Le Garde ne bloque qu'une seule attaque</label>
+        <label class="case"><input type="checkbox" data-action="reglage" data-cle="intro" ${r.intro ? 'checked' : ''}> Jouer le discours d'introduction au lancement</label>
         ${p.joueurs.some((j) => j.estBot) ? `<label class="case"><input type="checkbox" data-action="reglage" data-cle="controleBots" ${r.controleBots ? 'checked' : ''}> Mode test : voir l'écran des bots et jouer à leur place</label>` : ''}
         <div class="ligne reglage-bots">
           <label>Débat et vote</label>
@@ -658,17 +663,51 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.6.9';
+const VERSION = '0.7.0';
 
 function render() {
   let html;
   if (ui.ecran === 'hote') html = vueHote();
   else if (ui.ecran === 'joueur') html = vueJoueur();
   else html = vueAccueil();
-  $app.innerHTML = `${html}<p class="version">version ${VERSION}</p>`;
+  // Ben : une mise à jour (un vote de plus…) ne doit pas couper une animation en cours.
+  // On ne remplace donc que les morceaux de l'écran qui ont réellement changé.
+  const modele = document.createElement('template');
+  modele.innerHTML = `${html}<p class="version">version ${VERSION}</p>`;
+  majDOM($app, modele.content);
   figerAnimations();
   ambiance();
   glasSiJeMeurs();
+}
+
+const sources = new WeakMap();
+const attributs = (el) => [...el.attributes].map((a) => `${a.name}=${a.value}`).join('\u0001');
+function memoriser(n) {
+  if (n.nodeType !== 1) return;
+  sources.set(n, { html: n.outerHTML, attrs: attributs(n) });
+  for (const c of n.children) memoriser(c);
+}
+function majDOM(ancien, nouveau) {
+  const anciens = [...ancien.childNodes];
+  const nouveaux = [...nouveau.childNodes];
+  for (let i = 0; i < Math.max(anciens.length, nouveaux.length); i++) {
+    const o = anciens[i];
+    const n = nouveaux[i];
+    if (!n) { o.remove(); continue; }
+    if (!o) { memoriser(n); ancien.appendChild(n); continue; }
+    if (o.nodeType === 3 && n.nodeType === 3) { if (o.data !== n.data) o.data = n.data; continue; }
+    const s = o.nodeType === 1 && n.nodeType === 1 && o.tagName === n.tagName ? sources.get(o) : null;
+    if (!s) { memoriser(n); o.replaceWith(n); continue; }
+    const html = n.outerHTML;
+    if (s.html === html) continue; // identique : on n'y touche pas, l'animation continue
+    const attrs = attributs(n);
+    if (s.attrs !== attrs) {
+      for (const a of [...o.attributes]) if (!n.hasAttribute(a.name)) o.removeAttribute(a.name);
+      for (const a of n.attributes) if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value);
+    }
+    sources.set(o, { html, attrs });
+    majDOM(o, n);
+  }
 }
 
 // Le glas sonne sur mon téléphone au moment où ma mort est révélée (au réveil, ou après le vote).
@@ -697,7 +736,7 @@ const OEIL_SVG = `
     <clipPath id="amande"><path d="M-56 0 L-30 -22 L0 -30 L30 -22 L56 0 L30 22 L0 30 L-30 22Z"/></clipPath>
   </defs>
   <g clip-path="url(#amande)">
-    <rect x="-62" y="-36" width="124" height="72" fill="#ffd9b4"/>
+    <rect class="blanc" x="-62" y="-36" width="124" height="72"/>
     <g class="regard">
       <circle class="iris" r="19"/>
       <circle r="19" fill="none" stroke="#000" stroke-width="3"/>
@@ -751,6 +790,7 @@ function ambiance() {
   $oeil.classList.toggle('entrouvert', place.dataset.oeil === 'entrouvert');
   $oeil.classList.toggle('mort', place.dataset.oeil === 'mort');
   if ($oeil.dataset.etat !== place.dataset.etat) $oeil.dataset.etat = place.dataset.etat;
+  if ($oeil.dataset.blanc !== place.dataset.blanc) $oeil.dataset.blanc = place.dataset.blanc;
 }
 
 // Une animation d'entrée ne joue qu'une fois, même si l'écran est redessiné entre-temps.
@@ -978,6 +1018,7 @@ const actions = {
     });
     pilote.etapeId = null;
     pilote.precedente = null;
+    pilote.intro = !!r.intro;
     diffuser();
     piloter();
   },
