@@ -1,7 +1,7 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.6.5';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.6.6';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -71,7 +71,7 @@ function maCarte(vue) {
   }
   return `
     <div class="ma-carte" data-carte>
-      <div class="mini-carte">
+      <div class="mini-carte ${m.vivant ? '' : 'morte'}">
         <div class="retournement">
           <img class="face verso" src="cartes/verso.webp" alt="" draggable="false">
           <img class="face recto" src="${imageRole(m.carte || m.role)}" alt="" draggable="false">
@@ -115,6 +115,8 @@ function ecranNuit(vue, etape, selection) {
   const yeuxOuverts = etape.monTour || etape.ouvreLesYeux || (etape.observateur && etape.texte);
   // La Fille de joie saine peut espionner pendant le tour du Nécromancien : l'œil s'entrouvre.
   const espionne = !yeuxOuverts && vue.moi?.vivant && vue.moi.role === 'fille-de-joie' && vue.moi.etat === 'sain' && etape.role === 'necromancien';
+  // Ben : un mort a un œil mi-clos, iris pâle, sans pupille.
+  if (vue.moi && !vue.moi.vivant) return placeOeil('mort', 'mort') + ecranNuitCorps(vue, etape, selection);
   return placeOeil(yeuxOuverts ? 'ouvert' : espionne ? 'entrouvert' : 'ferme', vue.moi?.etat) + (yeuxOuverts ? monEtat(vue, etape) : '') + ecranNuitCorps(vue, etape, selection);
 }
 
@@ -202,7 +204,11 @@ function ecranSorciere(vue, etape, selection) {
     const interdite = (p === 'soin' && etat !== 'sain') || (p === 'infection' && etat === 'sain');
     const usee = vue.potions && !vue.potions[p];
     return `<button class="potion ${potion === p ? 'choisie' : ''} ${interdite ? 'barree' : ''}" data-action="potion" data-potion="${p}" ${dispo ? '' : 'disabled'}>
-      <img src="${jeton(usee ? `potion-${p}-usee` : `potion-${p}`)}" alt=""><span>${texte}</span></button>`;
+      <span class="potion-jeton">
+        <img class="vide" src="${jeton(`potion-${p}-usee`)}" alt="">
+        ${usee ? '' : `<img class="plein" src="${jeton(`potion-${p}`)}" alt="">`}
+        <i class="bulle"></i><i class="bulle"></i><i class="bulle"></i><i class="bulle"></i><i class="bulle"></i><i class="bulle"></i>
+      </span><span>${texte}</span></button>`;
   };
   let suite = '';
   if (potion === 'soin') {

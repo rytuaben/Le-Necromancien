@@ -1,11 +1,12 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.6.5';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.5';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.5';
-import * as H from './hote.js?v=0.6.5';
-import * as M from './moteur.js?v=0.6.5';
-import { choixBot } from './bots.js?v=0.6.5';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.5';
-import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.6.5';
+import qrcode from '../vendor/qrcode.mjs?v=0.6.6';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.6';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.6';
+import * as H from './hote.js?v=0.6.6';
+import * as M from './moteur.js?v=0.6.6';
+import { choixBot } from './bots.js?v=0.6.6';
+import { sonMort } from './sons.js?v=0.6.6';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.6';
+import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.6.6';
 
 const $app = document.getElementById('app');
 
@@ -654,7 +655,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.6.5';
+const VERSION = '0.6.6';
 
 function render() {
   let html;
@@ -664,6 +665,25 @@ function render() {
   $app.innerHTML = `${html}<p class="version">version ${VERSION}</p>`;
   figerAnimations();
   ambiance();
+  glasSiJeMeurs();
+}
+
+// Le glas sonne sur mon téléphone au moment où ma mort est révélée (au réveil, ou après le vote).
+let mortSonnee = false;
+function glasSiJeMeurs() {
+  let moi = null;
+  let etape = null;
+  if (ui.ecran === 'joueur') { moi = ui.vue?.jeu?.moi; etape = ui.vue?.jeu?.etape; }
+  else if (ui.ecran === 'hote' && ui.partie?.jeu) {
+    const v = M.vueJeu(ui.partie, ui.partie.joueurs.find((j) => j.estHote).token);
+    moi = v?.moi; etape = v?.etape;
+  }
+  if (!moi) return;
+  if (moi.vivant) { mortSonnee = false; return; }
+  if (mortSonnee) return;
+  mortSonnee = true;
+  // Après le vote, on attend que la carte se soit retournée.
+  setTimeout(sonMort, etape?.type === 'revelation' ? 1300 : 300);
 }
 
 // Fond nuit / jour et œil animé qui s'ouvre quand on peut ouvrir les yeux.
@@ -705,6 +725,7 @@ function ambiance() {
   $oeil.classList.add('visible');
   $oeil.classList.toggle('ouvert', place.dataset.oeil === 'ouvert');
   $oeil.classList.toggle('entrouvert', place.dataset.oeil === 'entrouvert');
+  $oeil.classList.toggle('mort', place.dataset.oeil === 'mort');
   if ($oeil.dataset.etat !== place.dataset.etat) $oeil.dataset.etat = place.dataset.etat;
 }
 
@@ -871,12 +892,10 @@ const actions = {
       // Le jeton de la potion utilisée se retourne (côté « usée ») avant l'envoi.
       const reponse = { potion: selection.potion, cibles: selection.ids };
       const bouton = $app.querySelector(`.potion[data-potion="${selection.potion}"]`);
-      const img = bouton?.querySelector('img');
-      if (!img) return envoyerAction(reponse);
-      bouton.classList.add('retourne');
+      if (!bouton?.querySelector('.plein')) return envoyerAction(reponse);
+      bouton.classList.add('utilisee');
       $app.querySelectorAll('[data-action="valider"], [data-action="rien"]').forEach((b) => { b.disabled = true; });
-      setTimeout(() => { img.src = `jetons/potion-${selection.potion}-usee.webp`; }, 400);
-      setTimeout(() => envoyerAction(reponse), 1100);
+      setTimeout(() => envoyerAction(reponse), 1900);
     }
     else envoyerAction({ cibles: selection.ids });
   },
