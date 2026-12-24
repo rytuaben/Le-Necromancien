@@ -45,8 +45,8 @@ export const ROLES = [
     pouvoir: "Sain : la nuit qui suit ta mort, tu soignes un infecté. Infecté : à l'annonce de ta mort, tu emportes un joueur dans la tombe.",
   },
   {
-    id: 'hermite',
-    nom: 'Hermite',
+    id: 'ermite',
+    nom: 'Ermite',
     classe: 'Angélique',
     unique: true,
     pouvoir: "Aucun pouvoir… tant qu'on ne t'infecte pas. Infecté, tu entres en folie : tu tues un joueur par nuit pendant deux nuits, puis tu meurs d'épuisement.",
@@ -98,7 +98,7 @@ export function imageRole(id) {
 // Ordre dans lequel les rôles spéciaux sont ajoutés quand l'app propose une composition.
 const PRIORITE = [
   'necromancien', 'sorciere', 'tavernier', 'aveugle', 'garde', 'fille-de-joie',
-  'savant-fou', 'hermite', 'corbeau', 'fanatique', 'servante',
+  'savant-fou', 'ermite', 'corbeau', 'fanatique', 'servante',
 ];
 
 // Composition proposée pour `n` joueurs : environ un Simple Villageois pour cinq joueurs,
