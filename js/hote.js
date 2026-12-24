@@ -1,7 +1,8 @@
 // État de la partie tenu par le téléphone de l'hôte.
 // Fonctions pures autant que possible, pour pouvoir les tester sans navigateur.
 
-import { ROLE_PAR_ID, totalComposition } from './roles.js';
+import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.4.0';
+import { vueJeu } from './moteur.js?v=0.4.0';
 
 export const MAX_JOUEURS = 18;
 export const MIN_JOUEURS_CONSEILLE = 6;
@@ -98,8 +99,10 @@ export function distribuer(partie, aleatoire = Math.random) {
 
 export function retourAuSalon(partie) {
   partie.phase = 'salon';
+  delete partie.jeu;
   partie.joueurs.forEach((j) => {
     j.role = null;
+    for (const cle of ['roleInitial', 'vivant', 'etat', 'revele', 'infos']) delete j[cle];
   });
 }
 
@@ -111,6 +114,7 @@ export function vuePour(partie, token, connectes) {
     code: partie.code,
     phase: partie.phase,
     moi: moi ? { nom: moi.nom, role: moi.role } : null,
+    jeu: partie.phase === 'jeu' ? vueJeu(partie, token) : null,
     joueurs: partie.joueurs.map((j) => ({
       nom: j.nom,
       estHote: j.estHote,
