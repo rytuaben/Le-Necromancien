@@ -1,4 +1,6 @@
-// Voix du narrateur, jouée par le téléphone de l'hôte (synthèse vocale du navigateur).
+// Voix du narrateur, jouée par le téléphone de l'hôte : enregistrements de Ben, sinon synthèse vocale.
+
+import { PHRASES, normaliser } from './phrases.js?v=0.6.5';
 
 let voix = null;
 let actif = true;
@@ -60,8 +62,8 @@ export function debloquerVoix() {
   speechSynthesis.speak(u);
 }
 
-// Dit un texte ; la promesse se résout quand la phrase est finie (ou tout de suite sans voix).
-export function dire(texte) {
+// Synthèse vocale du navigateur.
+function direSynthese(texte) {
   return new Promise((resolve) => {
     if (!texte || !narrateurActif()) {
       resolve();
@@ -82,6 +84,60 @@ export function dire(texte) {
   });
 }
 
+// ---------- Voix enregistrée (celle de Ben) ----------
+// voix/voix.json liste les phrases enregistrées : { "fichiers": { "01": "voix/01.mp3", ... } }.
+const enregistrements = new Map(); // phrase normalisée -> url
+fetch('voix/voix.json', { cache: 'no-cache' })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((m) => {
+    if (!m || !m.fichiers) return;
+    for (const [num, texte] of PHRASES) if (m.fichiers[num]) enregistrements.set(normaliser(texte), m.fichiers[num]);
+  })
+  .catch(() => { /* pas d'enregistrements : synthèse vocale */ });
+
+let audioCourant = null;
+function jouer(url) {
+  return new Promise((resolve) => {
+    const a = new Audio(url);
+    audioCourant = a;
+    let fini = false;
+    const finir = (ok) => { if (!fini) { fini = true; resolve(ok); } };
+    a.onended = () => finir(true);
+    a.onerror = () => finir(false);
+    a.play().catch(() => finir(false));
+    setTimeout(() => finir(true), 30000);
+  });
+}
+
+// Dit un texte : les phrases enregistrées par Ben sont jouées telles quelles,
+// le reste (prénoms, annonces variables) passe par la synthèse vocale.
+export async function dire(texte) {
+  if (!texte || !narrateurActif()) return;
+  const phrases = String(texte).match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g)?.map((p) => p.trim()).filter(Boolean) || [];
+  let attente = [];
+  const viderAttente = async () => {
+    if (attente.length) { const t = attente.join(' '); attente = []; await direSynthese(t); }
+  };
+  for (let i = 0; i < phrases.length;) {
+    let trouve = null;
+    for (let j = phrases.length; j > i && !trouve; j--) {
+      const url = enregistrements.get(normaliser(phrases.slice(i, j).join(' ')));
+      if (url) trouve = { url, j };
+    }
+    if (trouve) {
+      await viderAttente();
+      const ok = await jouer(trouve.url);
+      if (!ok) await direSynthese(phrases.slice(i, trouve.j).join(' '));
+      i = trouve.j;
+    } else {
+      attente.push(phrases[i]);
+      i++;
+    }
+  }
+  await viderAttente();
+}
+
 export function taire() {
+  if (audioCourant) { audioCourant.pause(); audioCourant = null; }
   if (narrateurDisponible()) speechSynthesis.cancel();
 }

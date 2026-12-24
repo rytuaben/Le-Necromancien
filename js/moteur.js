@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.6.4';
+import { ROLE_PAR_ID } from './roles.js?v=0.6.5';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -495,7 +495,8 @@ function preparerMatin(partie) {
   if (ctx.cris || decapites.length) {
     // Ben : « descendu » la première nuit (avec les cris), « redescendu » la deuxième.
     const debut = ctx.cris ? 'Cette nuit, vous avez entendu des cris de douleur qui ont résonné dans toute la vallée : l’Ermite est descendu au village' : 'L’Ermite est redescendu au village';
-    const suite = decapites.length ? `, il a décapité ${decapites.map((x) => x.nom).join(' et ')}. ${decapites.map((x) => revelation(partie, x)).join(' ')}` : ', mais personne n’a été décapité.';
+    // Phrase fixe d'abord (enregistrable par Ben), puis le nom de la victime.
+    const suite = decapites.length ? `. Il a décapité ${decapites.map((x) => x.nom).join(' et ')}. ${decapites.map((x) => revelation(partie, x)).join(' ')}` : '. Mais personne n’a été décapité.';
     annoncer(partie, debut + suite);
   }
   for (const m of ctx.morts) {
