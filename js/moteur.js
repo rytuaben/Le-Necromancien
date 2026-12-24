@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.7.4';
+import { ROLE_PAR_ID } from './roles.js?v=0.7.5';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -609,8 +609,24 @@ function clotureVote(partie, e) {
     suivante(partie);
     return;
   }
+  // Ben (25/12) : dépouillement public avant la sentence : le 3e, le 2e puis le 1er, avec qui a voté pour qui.
+  const corbeau = jeu.corbeauCible && j(partie, jeu.corbeauCible)?.vivant ? jeu.corbeauCible : null;
+  const classement = Object.keys(compte).sort((a, b) => compte[b] - compte[a]).slice(0, 3).map((t) => ({
+    token: t,
+    votants: Object.keys(e.reponses).filter((v) => e.reponses[v] === t),
+    corbeau: t === corbeau,
+    total: compte[t],
+  }));
+  const depouillement = classement.length ? {
+    type: 'depouillement', acteurs: [], classement, blancs: Object.values(e.reponses).filter((c) => c === null).length, blancGagne: Object.values(e.reponses).filter((c) => c === null).length > max,
+    duree: 13000, voix: 'Voici le résultat du vote.',
+  } : null;
+  const blancs = Object.values(e.reponses).filter((c) => c === null).length;
   if (!tetes.length) {
     annoncer(partie, 'Personne n’a reçu de vote : personne n’est condamné aujourd’hui.');
+  } else if (blancs > max) {
+    // Ben (25/12) : si le vote blanc l'emporte, on ne tue personne.
+    annoncer(partie, 'Le vote blanc l’emporte : personne n’est condamné aujourd’hui.');
   } else if (tetes.length === 1) {
     condamner(partie, tetes[0]);
   } else {
@@ -621,6 +637,7 @@ function clotureVote(partie, e) {
       annoncer(partie, 'Égalité : personne n’est condamné aujourd’hui.');
     }
   }
+  if (depouillement) jeu.file.unshift(depouillement);
   suivante(partie);
 }
 
@@ -818,6 +835,16 @@ export function vueJeu(partie, token) {
       annonces: e.annonces || null,
       vainqueur: e.vainqueur || null,
       compte: e.compte || null,
+      depouillement: e.type === 'depouillement' ? {
+        blancs: e.blancs,
+        blancGagne: !!e.blancGagne,
+        classement: e.classement.map((c) => ({
+          joueur: partie.joueurs.findIndex((x) => x.token === c.token),
+          corbeau: c.corbeau,
+          total: c.total,
+          votants: c.votants.map((v) => partie.joueurs.findIndex((x) => x.token === v)),
+        })),
+      } : null,
       revelation: e.type === 'revelation' ? {
         joueur: partie.joueurs.findIndex((x) => x.token === e.joueur),
         nom: j(partie, e.joueur)?.nom,
