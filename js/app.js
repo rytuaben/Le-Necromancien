@@ -1,7 +1,11 @@
-import qrcode from '../vendor/qrcode.mjs';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js';
-import * as H from './hote.js';
+import qrcode from '../vendor/qrcode.mjs?v=0.4.0';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.4.0';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.4.0';
+import * as H from './hote.js?v=0.4.0';
+import * as M from './moteur.js?v=0.4.0';
+import { choixBot } from './bots.js?v=0.4.0';
+import { ecranJeu } from './jeu-ui.js?v=0.4.0';
+import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.4.0';
 
 const $app = document.getElementById('app');
 
@@ -46,6 +50,7 @@ const ui = {
   lien: null,
   vue: null,
   connecte: false,
+  vueBot: null, // hôte en mode test : bot dont on regarde l'écran
 };
 
 // ---------- Outils ----------
@@ -111,6 +116,11 @@ function lancerHote(partie) {
       ui.serveurPret = true;
       ui.erreur = null;
       render();
+      if (ui.partie?.jeu) {
+        // Reprise après rechargement : on relance les minuteurs de l'étape en cours.
+        pilote.etapeId = null;
+        piloter();
+      }
     },
     message(conn, data) {
       if (!data || typeof data !== 'object') return;
@@ -126,6 +136,10 @@ function lancerHote(partie) {
         conn.metadata = { token: data.token };
         ui.connexions.set(data.token, conn);
         diffuser();
+      } else if (data.t === 'action') {
+        const token = conn.metadata && conn.metadata.token;
+        if (!token || ui.connexions.get(token) !== conn) return;
+        agir(token, data.etape, M.traduireReponse(ui.partie, data.reponse));
       }
     },
     deconnexion(conn) {
@@ -156,6 +170,119 @@ function lancerHote(partie) {
     },
   });
   render();
+}
+
+// ---------- Pilotage de la partie (hôte) ----------
+
+const pilote = { etapeId: null, precedente: null, minuteries: [], bots: new Set() };
+
+function viderMinuteries() {
+  pilote.minuteries.forEach(clearTimeout);
+  pilote.minuteries = [];
+  pilote.bots.clear();
+}
+
+// Une action d'un joueur (réseau, bot ou l'hôte lui-même) sur l'étape `etapeId`.
+function agir(token, etapeId, reponse) {
+  const jeu = ui.partie?.jeu;
+  if (!jeu || !jeu.courant || jeu.courant.id !== etapeId) return { ok: false };
+  const r = M.repondre(ui.partie, token, reponse);
+  if (r.ok) {
+    diffuser();
+    piloter();
+  }
+  return r;
+}
+
+function avancerEtape(etapeId) {
+  const jeu = ui.partie?.jeu;
+  if (!jeu || !jeu.courant || (etapeId && jeu.courant.id !== etapeId)) return;
+  M.avancer(ui.partie);
+  diffuser();
+  piloter();
+}
+
+function planifierBots(e) {
+  for (const t of e.acteurs || []) {
+    const x = ui.partie.joueurs.find((y) => y.token === t);
+    if (!x || !x.estBot || e.reponses[t] !== undefined || pilote.bots.has(`${e.id}:${t}`)) continue;
+    pilote.bots.add(`${e.id}:${t}`);
+    let delai = e.type === 'vote' || e.type === 'election' ? 2000 + Math.random() * 6000 : 2500 + Math.random() * 3500;
+    // Bots contrôlés par l'hôte : ils attendent 30 s qu'il joue à leur place avant d'agir seuls.
+    if (ui.partie.reglages?.controleBots) delai = 30000;
+    pilote.minuteries.push(setTimeout(() => {
+      const c = ui.partie?.jeu?.courant;
+      if (!c || c.id !== e.id) return;
+      const r = choixBot(ui.partie, t);
+      if (r === null) return; // le bot laisse passer (Servante) : le minuteur de l'étape s'en charge
+      agir(t, e.id, r);
+    }, delai));
+  }
+}
+
+// Appelé après chaque changement : dit les textes du narrateur et lance les minuteurs de l'étape.
+function piloter() {
+  const jeu = ui.partie?.jeu;
+  const e = jeu?.courant;
+  if (!e || ui.ecran !== 'hote') return;
+  if (e.id === pilote.etapeId) {
+    planifierBots(e);
+    return;
+  }
+  viderMinuteries();
+  const prec = pilote.precedente;
+  pilote.etapeId = e.id;
+  pilote.precedente = { type: e.type, voixFin: e.voixFin || null };
+  const textes = [];
+  if (prec && prec.voixFin && !(prec.type === 'nuit' && e.type === 'resultat')) textes.push(prec.voixFin);
+  if (e.voix) textes.push(e.voix);
+  const id = e.id;
+  (async () => {
+    for (const t of textes) {
+      if (ui.partie?.jeu?.courant?.id !== id) return;
+      await dire(t);
+    }
+    const c = ui.partie?.jeu?.courant;
+    if (!c || c.id !== id) return;
+    c.debut = Date.now();
+    diffuser();
+    let duree = c.duree;
+    if (c.type === 'nuit' && !c.factice && c.acteurs.length) duree = 120000; // filet : 2 min pour agir
+    if (duree) pilote.minuteries.push(setTimeout(() => avancerEtape(id), duree));
+    planifierBots(c);
+  })();
+}
+
+function barreHote() {
+  const jeu = ui.partie?.jeu;
+  const e = jeu?.courant;
+  if (!e) return '';
+  const boutons = [];
+  if (e.type === 'matin') boutons.push('<button class="btn" data-action="continuer">Continuer</button>');
+  if (e.type === 'debat') boutons.push('<button class="btn" data-action="continuer">Passer au vote</button>');
+  if (e.type === 'vote' || e.type === 'election') boutons.push('<button class="btn secondaire" data-action="continuer">Clore le vote</button>');
+  if (e.type === 'fin') boutons.push('<button class="btn" data-action="retour-salon">Revenir au salon</button>');
+  const nuit = ['nuit', 'resultat', 'voix'].includes(e.type);
+  let selecteur = '';
+  if (ui.partie.reglages?.controleBots) {
+    const onglets = ui.partie.joueurs.map((x, i) => {
+      if (!x.estHote && !x.estBot) return '';
+      const token = x.estHote ? null : x.token;
+      const actif = (ui.vueBot || null) === token;
+      const aJouer = (e.acteurs || []).includes(x.token) && e.reponses[x.token] === undefined;
+      return `<button class="onglet ${actif ? 'actif' : ''} ${aJouer ? 'a-jouer' : ''} ${x.vivant === false ? 'mort' : ''}" data-action="voir-bot" data-token="${x.estHote ? '' : esc(x.token)}">${x.estHote ? 'Moi' : esc(x.nom)}</button>`;
+    }).join('');
+    selecteur = `<div class="onglets">${onglets}</div>`;
+  }
+  return `
+    <section class="barre-hote ${nuit && !ui.partie.reglages?.controleBots ? 'discrete' : ''}">
+      ${selecteur}
+      ${boutons.join('')}
+      <div class="ligne">
+        ${narrateurDisponible() ? `<button class="mini large" data-action="voix">${narrateurActif() ? '🔊 Voix' : '🔇 Muet'}</button>` : ''}
+        ${nuit || ['emporte', 'succession', 'departage', 'servante'].includes(e.type) ? '<button class="mini large" data-action="debloquer">Débloquer</button>' : ''}
+      </div>
+    </section>`;
 }
 
 function quitterHote() {
@@ -298,8 +425,10 @@ function vueCarte(roleId, nom) {
     <section class="panneau centre">
       <p class="consigne">Ta carte, ${esc(nom)}. <strong>Garde le doigt appuyé</strong> pour la voir, à l'abri des regards.</p>
       <div class="carte" data-carte>
-        <img class="face verso" src="cartes/verso.webp" alt="Dos de carte" draggable="false">
-        <img class="face recto" src="${imageRole(roleId)}" alt="" draggable="false">
+        <div class="retournement">
+          <img class="face verso" src="cartes/verso.webp" alt="Dos de carte" draggable="false">
+          <img class="face recto" src="${imageRole(roleId)}" alt="" draggable="false">
+        </div>
       </div>
       <div class="description" data-description>
         <h2>${esc(role.nom)}${role.nomInfecte ? ` <small>/ ${esc(role.nomInfecte)}</small>` : ''}</h2>
@@ -317,15 +446,39 @@ function vueHote() {
   const nbBots = p.joueurs.filter((j) => j.estBot).length;
   const lien = lienPartie(p.code);
 
+  if (p.phase === 'jeu') {
+    const moi = p.joueurs.find((j) => j.estHote);
+    if (ui.vueBot && !p.reglages?.controleBots) ui.vueBot = null;
+    const vue = M.vueJeu(p, ui.vueBot || moi.token);
+    const rolesBots = {};
+    p.joueurs.forEach((j, i) => { if (j.estBot) rolesBots[i] = M.nomAffiche(j); });
+    const bandeauBot = ui.vueBot ? `<p class="bandeau">Tu vois l'écran de ${esc(p.joueurs.find((j) => j.token === ui.vueBot)?.nom)} et tu joues à sa place.</p>` : '';
+    return `${ui.erreur ? `<p class="alerte">${esc(ui.erreur)}</p>` : ''}${ecranJeu(vue, selectionPour(vue), { hote: barreHote() + bandeauBot, rolesBots })}`;
+  }
+
   if (p.phase === 'cartes') {
     const moi = p.joueurs.find((j) => j.estHote);
+    const r = p.reglages || {};
     return `
       ${bandeauHote()}
       ${vueCarte(moi.role, moi.nom)}
       <section class="panneau">
+        <h2>Réglages de la partie</h2>
+        <label class="case"><input type="checkbox" data-action="reglage" data-cle="gardeUneSeule" ${r.gardeUneSeule ? 'checked' : ''}> Le Garde ne bloque qu'une seule attaque</label>
+        <label class="case"><input type="checkbox" data-action="reglage" data-cle="revelerEtatALaMort" ${r.revelerEtatALaMort ? 'checked' : ''}> Révéler aussi l'état (sain ou infecté) des morts</label>
+        ${p.joueurs.some((j) => j.estBot) ? `<label class="case"><input type="checkbox" data-action="reglage" data-cle="controleBots" ${r.controleBots ? 'checked' : ''}> Mode test : voir l'écran des bots et jouer à leur place</label>` : ''}
+        <div class="ligne reglage-bots">
+          <label>Durée du débat</label>
+          <button class="mini" data-action="debat-moins">−</button>
+          <span class="nombre">${(r.minuteurDebat || 180) / 60} min</span>
+          <button class="mini" data-action="debat-plus">+</button>
+        </div>
+        <button class="btn" data-action="lancer-jeu">Lancer la partie</button>
+        <p class="note">Le narrateur parle depuis ce téléphone : monte le son.</p>
+      </section>
+      <section class="panneau">
         <h2>Joueurs</h2>
         ${listeJoueurs(joueurs, { rolesBots: true })}
-        <p class="note">La suite (la nuit, les votes, la voix du narrateur) arrivera avec l'étape 3.</p>
         <button class="btn secondaire" data-action="retour-salon">Revenir au salon et redistribuer</button>
       </section>
     `;
@@ -408,6 +561,9 @@ function vueJoueur() {
       <section class="panneau"><button class="btn secondaire" data-action="quitter">Annuler</button></section>
     `;
   }
+  if (v.phase === 'jeu' && v.jeu) {
+    return `${statut}${ecranJeu(v.jeu, selectionPour(v.jeu))}`;
+  }
   if (v.phase === 'cartes' && v.moi && v.moi.role) {
     return `
       ${statut}
@@ -433,7 +589,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.3.1';
+const VERSION = '0.4.0';
 
 function render() {
   let html;
@@ -441,9 +597,83 @@ function render() {
   else if (ui.ecran === 'joueur') html = vueJoueur();
   else html = vueAccueil();
   $app.innerHTML = `${html}<p class="version">version ${VERSION}</p>`;
+  ambiance();
+}
+
+// Fond nuit / jour et œil animé qui s'ouvre quand on peut ouvrir les yeux.
+const OEIL_SVG = `
+<svg viewBox="-60 -30 120 60" aria-hidden="true">
+  <defs>
+    <clipPath id="amande"><path d="M-54 0 Q0 -40 54 0 Q0 40 -54 0Z"/></clipPath>
+    <radialGradient id="iris-grad"><stop offset="0" stop-color="#f6d27a"/><stop offset=".55" stop-color="#c0782c"/><stop offset="1" stop-color="#4a1d10"/></radialGradient>
+    <radialGradient id="blanc-grad" cx=".5" cy=".4"><stop offset=".4" stop-color="#e9dcc0"/><stop offset="1" stop-color="#8f7b5c"/></radialGradient>
+  </defs>
+  <g class="paupieres">
+    <g clip-path="url(#amande)">
+      <rect x="-60" y="-30" width="120" height="60" fill="url(#blanc-grad)"/>
+      <path class="veines" d="M-50 4 q10 -2 16 3 M-48 -5 q8 0 13 -4 M50 3 q-9 -3 -15 2 M47 -6 q-7 1 -12 -3" stroke="#a5452f" stroke-width="1" fill="none" opacity=".55"/>
+      <g class="regard">
+        <circle r="19" fill="url(#iris-grad)"/>
+        <circle r="19" fill="none" stroke="#2a0f08" stroke-width="2"/>
+        <ellipse class="pupille" rx="4" ry="15" fill="#0b0605"/>
+        <circle cx="-6" cy="-8" r="3" fill="#fff" opacity=".7"/>
+      </g>
+    </g>
+    <path d="M-54 0 Q0 -40 54 0 Q0 40 -54 0Z" fill="none" stroke="#c9b48a" stroke-width="2.5" stroke-linejoin="round"/>
+  </g>
+  <path class="cils" d="M-54 0 Q0 22 54 0" fill="none" stroke="#c9b48a" stroke-width="2.5" stroke-linecap="round"/>
+</svg>`;
+let $oeil = null;
+function ambiance() {
+  const entete = $app.querySelector('.entete-jeu');
+  const mode = entete ? (entete.classList.contains('nuit') ? 'nuit' : 'jour') : '';
+  if (document.body.dataset.ambiance !== mode) document.body.dataset.ambiance = mode;
+  const place = $app.querySelector('.place-oeil');
+  if (!$oeil) {
+    $oeil = document.createElement('div');
+    $oeil.className = 'oeil';
+    $oeil.innerHTML = OEIL_SVG;
+    document.body.appendChild($oeil);
+  }
+  if (!place) { $oeil.classList.remove('visible', 'ouvert'); return; }
+  const r = place.getBoundingClientRect();
+  $oeil.style.top = `${r.top + window.scrollY}px`;
+  $oeil.classList.add('visible');
+  $oeil.classList.toggle('ouvert', place.dataset.oeil === 'ouvert');
 }
 
 // ---------- Actions ----------
+
+// Choix en cours sur l'étape affichée (remis à zéro à chaque nouvelle étape).
+let selection = { etapeId: null, ids: [], potion: null };
+function selectionPour(vue) {
+  const id = vue?.etape?.id ?? null;
+  if (selection.etapeId !== id) selection = { etapeId: id, ids: [], potion: null };
+  return selection;
+}
+
+function tokenActeurHote() {
+  return ui.vueBot || ui.partie.joueurs.find((j) => j.estHote).token;
+}
+
+function vueCourante() {
+  if (ui.ecran === 'hote') return M.vueJeu(ui.partie, tokenActeurHote());
+  return ui.vue?.jeu || null;
+}
+
+// Envoie mon action : directement au moteur si je suis l'hôte, sinon à l'hôte par le réseau.
+function envoyerAction(reponse) {
+  const vue = vueCourante();
+  const etapeId = vue?.etape?.id;
+  if (!etapeId) return;
+  if (ui.ecran === 'hote') {
+    agir(tokenActeurHote(), etapeId, M.traduireReponse(ui.partie, reponse));
+  } else if (ui.lien) {
+    ui.lien.envoyer({ t: 'action', etape: etapeId, reponse });
+    // Affichage immédiat en attendant la confirmation de l'hôte.
+    selection.envoye = true;
+  }
+}
 
 function lirePrenom() {
   const champ = document.getElementById('prenom');
@@ -521,6 +751,74 @@ const actions = {
     p.composition = compositionProposee(p.joueurs.length);
     diffuser();
   },
+  'voir-bot'(el) {
+    ui.vueBot = el.dataset.token || null;
+    render();
+  },
+  choisir(el) {
+    const id = Number(el.dataset.id);
+    const max = Number(el.dataset.max) || 1;
+    if (selection.ids.includes(id)) selection.ids = selection.ids.filter((x) => x !== id);
+    else if (max === 1) selection.ids = [id];
+    else if (selection.ids.length < max) selection.ids.push(id);
+    render();
+  },
+  potion(el) {
+    selection.potion = el.dataset.potion;
+    selection.ids = [];
+    render();
+  },
+  valider() {
+    const vue = vueCourante();
+    if (vue?.etape?.role === 'sorciere' && vue.etape.type === 'nuit') envoyerAction({ potion: selection.potion, cibles: selection.ids });
+    else envoyerAction({ cibles: selection.ids });
+  },
+  rien() {
+    envoyerAction({ cibles: [], potion: null });
+  },
+  vu() {
+    envoyerAction({});
+  },
+  servante() {
+    envoyerAction({});
+  },
+  continuer() {
+    avancerEtape(ui.partie?.jeu?.courant?.id);
+  },
+  debloquer() {
+    if (confirm("Passer l'étape en cours ? (à utiliser si un joueur est bloqué)")) avancerEtape(ui.partie?.jeu?.courant?.id);
+  },
+  voix() {
+    activerNarrateur(!narrateurActif());
+    render();
+  },
+  reglage(el) {
+    ui.partie.reglages = { ...(ui.partie.reglages || {}), [el.dataset.cle]: el.checked };
+    sauverPartie();
+  },
+  'debat-plus'() {
+    const r = ui.partie.reglages = ui.partie.reglages || {};
+    r.minuteurDebat = Math.min(600, (r.minuteurDebat || 180) + 60);
+    diffuser();
+  },
+  'debat-moins'() {
+    const r = ui.partie.reglages = ui.partie.reglages || {};
+    r.minuteurDebat = Math.max(60, (r.minuteurDebat || 180) - 60);
+    diffuser();
+  },
+  'lancer-jeu'() {
+    debloquerVoix();
+    const r = ui.partie.reglages || {};
+    M.demarrerJeu(ui.partie, {
+      gardeToutesAttaques: !r.gardeUneSeule,
+      revelerEtatALaMort: !!r.revelerEtatALaMort,
+      minuteurDebat: r.minuteurDebat || 180,
+    });
+    pilote.etapeId = null;
+    pilote.precedente = null;
+    diffuser();
+    piloter();
+  },
   plus(el) {
     H.changerComposition(ui.partie, el.dataset.role, +1);
     diffuser();
@@ -538,6 +836,9 @@ const actions = {
     diffuser();
   },
   'retour-salon'() {
+    if (ui.partie.phase === 'jeu' && !ui.partie.jeu?.vainqueur && !confirm('Abandonner la partie en cours ?')) return;
+    viderMinuteries();
+    taire();
     H.retourAuSalon(ui.partie);
     diffuser();
   },
@@ -584,9 +885,34 @@ $app.addEventListener('contextmenu', (e) => {
   if (e.target.closest('[data-carte]')) e.preventDefault();
 });
 
-// ---------- Démarrage ----------
-// Après un rechargement ou une mise en veille, on reprend automatiquement là où on était.
+// Minuteurs affichés (débat, Servante) : mis à jour chaque seconde sans tout redessiner.
+setInterval(() => {
+  for (const el of $app.querySelectorAll('.minuteur[data-fin]')) {
+    const reste = Math.max(0, Math.round((Number(el.dataset.fin) - Date.now()) / 1000));
+    el.textContent = `${Math.floor(reste / 60)}:${String(reste % 60).padStart(2, '0')}`;
+  }
+}, 500);
 
+// ---------- Démarrage ----------
+
+// Mise à jour automatique : si une version plus récente est en ligne, on recharge une fois
+// en forçant le navigateur à oublier sa copie en cache de la page.
+async function verifierMiseAJour() {
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+    const { version } = await r.json();
+    if (version && version !== VERSION && sessionStorage.getItem('necro-maj') !== version) {
+      sessionStorage.setItem('necro-maj', version);
+      await fetch(location.pathname, { cache: 'reload' });
+      location.reload();
+      return true;
+    }
+  } catch { /* hors ligne : on garde la version actuelle */ }
+  return false;
+}
+verifierMiseAJour();
+
+// Après un rechargement ou une mise en veille, on reprend automatiquement là où on était.
 {
   const hoteSauve = stockage.lire('necro-hote');
   const rejoint = stockage.lire('necro-rejoint');
