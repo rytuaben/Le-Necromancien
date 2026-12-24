@@ -151,3 +151,8 @@ input:focus { outline: 2px solid var(--parchemin); outline-offset: 1px; }
 .description h2 { justify-content: center; }
 .classe { color: var(--parchemin); text-align: center; margin-top: -6px; }
 .version { text-align: center; color: #5e4e42; font-size: 0.75rem; margin-top: 24px; }
+.etiquette.bot { color: #9fc5e8; border-color: #9fc5e8; }
+.case { display: flex; align-items: center; gap: 10px; color: var(--texte); font-size: 1rem; margin: 0; }
+.case input { width: 22px; height: 22px; accent-color: var(--sang); }
+.reglage-bots { align-items: center; margin-top: 12px; }
+.reglage-bots label { flex: 1; margin: 0; }

@@ -277,7 +277,7 @@ function vueAccueil() {
   `;
 }
 
-function listeJoueurs(joueurs, { retirable = false } = {}) {
+function listeJoueurs(joueurs, { retirable = false, rolesBots = false } = {}) {
   return `
     <ul class="joueurs">
       ${joueurs.map((j) => `
@@ -285,6 +285,7 @@ function listeJoueurs(joueurs, { retirable = false } = {}) {
           <span class="pastille ${j.connecte ? 'ok' : ''}" title="${j.connecte ? 'Connecté' : 'Déconnecté'}"></span>
           <span class="nom">${esc(j.nom)}</span>
           ${j.estHote ? '<span class="etiquette">hôte</span>' : ''}
+          ${j.estBot ? `<span class="etiquette bot">bot${rolesBots && j.role ? ` · ${esc(ROLE_PAR_ID[j.role].nom)}` : ''}</span>` : ''}
           ${retirable && !j.estHote ? `<button class="mini" data-action="retirer" data-token="${esc(j.token)}" aria-label="Retirer ${esc(j.nom)}">✕</button>` : ''}
         </li>`).join('')}
     </ul>
@@ -312,7 +313,8 @@ function vueCarte(roleId, nom) {
 function vueHote() {
   const p = ui.partie;
   const connectes = connectesHote();
-  const joueurs = p.joueurs.map((j) => ({ ...j, connecte: j.estHote || connectes.has(j.token) }));
+  const joueurs = p.joueurs.map((j) => ({ ...j, connecte: j.estHote || j.estBot || connectes.has(j.token) }));
+  const nbBots = p.joueurs.filter((j) => j.estBot).length;
   const lien = lienPartie(p.code);
 
   if (p.phase === 'cartes') {
@@ -322,7 +324,7 @@ function vueHote() {
       ${vueCarte(moi.role, moi.nom)}
       <section class="panneau">
         <h2>Joueurs</h2>
-        ${listeJoueurs(joueurs)}
+        ${listeJoueurs(joueurs, { rolesBots: true })}
         <p class="note">La suite (la nuit, les votes, la voix du narrateur) arrivera avec l'étape 3.</p>
         <button class="btn secondaire" data-action="retour-salon">Revenir au salon et redistribuer</button>
       </section>
@@ -346,6 +348,21 @@ function vueHote() {
     <section class="panneau">
       <h2>Joueurs <span class="compteur">${p.joueurs.length}</span></h2>
       ${listeJoueurs(joueurs, { retirable: true })}
+    </section>
+    <section class="panneau">
+      <label class="case">
+        <input type="checkbox" data-action="mode-test" ${nbBots ? 'checked' : ''}>
+        Mode test : compléter avec des bots
+      </label>
+      ${nbBots ? `
+        <div class="ligne reglage-bots">
+          <label>Nombre total de joueurs</label>
+          <button class="mini" data-action="bots-moins" aria-label="Un joueur de moins">−</button>
+          <span class="nombre">${p.joueurs.length}</span>
+          <button class="mini" data-action="bots-plus" ${p.joueurs.length >= H.MAX_JOUEURS ? 'disabled' : ''} aria-label="Un joueur de plus">+</button>
+        </div>
+        <p class="note">${nbBots} bot${nbBots > 1 ? 's' : ''}. Leurs rôles s'affichent sur ton écran après la distribution, pour suivre la partie de test.</p>
+      ` : ''}
     </section>
     <section class="panneau">
       <h2>Cartes en jeu <span class="compteur ${total === p.joueurs.length ? 'ok' : ''}">${total} / ${p.joueurs.length}</span></h2>
@@ -416,7 +433,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 
 function render() {
   let html;
@@ -483,6 +500,25 @@ const actions = {
       ui.connexions.delete(token);
     }
     H.retirer(ui.partie, token);
+    diffuser();
+  },
+  'mode-test'(el) {
+    const p = ui.partie;
+    const reels = p.joueurs.filter((j) => !j.estBot).length;
+    H.fixerBots(p, el.checked ? Math.max(reels + 1, H.MIN_JOUEURS_CONSEILLE + 2) : 0);
+    p.composition = compositionProposee(p.joueurs.length);
+    diffuser();
+  },
+  'bots-plus'() {
+    H.fixerBots(ui.partie, ui.partie.joueurs.length + 1);
+    ui.partie.composition = compositionProposee(ui.partie.joueurs.length);
+    diffuser();
+  },
+  'bots-moins'() {
+    const p = ui.partie;
+    const reels = p.joueurs.filter((j) => !j.estBot).length;
+    H.fixerBots(p, Math.max(reels + 1, p.joueurs.length - 1));
+    p.composition = compositionProposee(p.joueurs.length);
     diffuser();
   },
   plus(el) {

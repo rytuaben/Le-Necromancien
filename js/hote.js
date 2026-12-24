@@ -39,6 +39,20 @@ export function accueillir(partie, token, nom) {
   return { ok: true, retour: false };
 }
 
+// Mode test : complète le salon avec des bots jusqu'à `total` joueurs (les vrais joueurs restent).
+// Les bots joueront automatiquement à partir de l'étape 3.
+export function fixerBots(partie, total) {
+  partie.joueurs = partie.joueurs.filter((j) => !j.estBot);
+  total = Math.max(0, Math.min(MAX_JOUEURS, Math.floor(Number(total) || 0)));
+  let n = 1;
+  while (partie.joueurs.length < total) {
+    let nom = `Bot ${n}`;
+    while (partie.joueurs.some((j) => nomNormalise(j.nom) === nomNormalise(nom))) nom = `Bot ${++n}`;
+    partie.joueurs.push({ token: `bot-${n}`, nom, estHote: false, estBot: true, role: null });
+    n++;
+  }
+}
+
 export function retirer(partie, token) {
   partie.joueurs = partie.joueurs.filter((j) => j.estHote || j.token !== token);
 }
@@ -100,7 +114,8 @@ export function vuePour(partie, token, connectes) {
     joueurs: partie.joueurs.map((j) => ({
       nom: j.nom,
       estHote: j.estHote,
-      connecte: j.estHote || connectes.has(j.token),
+      estBot: !!j.estBot,
+      connecte: j.estHote || j.estBot || connectes.has(j.token),
     })),
   };
 }

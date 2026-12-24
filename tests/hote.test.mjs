@@ -44,3 +44,19 @@ test('rôles uniques plafonnés à 1', () => {
   H.changerComposition(p, 'villageois', 3);
   assert.equal(p.composition.villageois, 3);
 });
+
+test('mode test : bots ajoutés, retirés, inclus dans la distribution', () => {
+  const p = H.creerPartie('ABCD', 'h', 'Ben');
+  H.accueillir(p, 't1', 'Ben PC');
+  H.fixerBots(p, 10);
+  assert.equal(p.joueurs.length, 10);
+  assert.equal(p.joueurs.filter((j) => j.estBot).length, 8);
+  H.fixerBots(p, 6);
+  assert.equal(p.joueurs.length, 6);
+  p.composition = compositionProposee(6);
+  H.distribuer(p);
+  assert.ok(p.joueurs.every((j) => j.role));
+  assert.ok(H.vuePour(p, 't1', new Set()).joueurs.filter((j) => j.estBot).every((j) => j.connecte));
+  H.fixerBots(p, 0);
+  assert.equal(p.joueurs.length, 2);
+});
