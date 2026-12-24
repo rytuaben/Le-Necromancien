@@ -130,3 +130,27 @@ test('Succube reprend le rôle à la mort du Nécromancien', () => {
   assert.equal(p.jeu.courant.eclipse, true);
   assert.equal(p.jeu.courant.carte, 'necromancien');
 });
+
+test('vote blanc : compte comme exprimé, et si tout le monde vote blanc personne n\'est condamné', () => {
+  const p = partieDeBots(8, 7);
+  const a = rng(3);
+  for (let i = 0; i < 3000 && p.jeu.courant.type !== 'vote'; i++) {
+    const e = p.jeu.courant;
+    if (e.type === 'fin') return;
+    const enAttente = (e.acteurs || []).filter((t) => e.reponses[t] === undefined);
+    if (!enAttente.length) { M.avancer(p); continue; }
+    const r = choixBot(p, enAttente[0], a);
+    if (r === null) { M.avancer(p); continue; }
+    M.repondre(p, enAttente[0], r);
+  }
+  const e = p.jeu.courant;
+  assert.equal(e.type, 'vote');
+  p.jeu.corbeauCible = null;
+  const vivants = p.joueurs.filter((x) => x.vivant).length;
+  for (const t of e.acteurs) assert.ok(M.repondre(p, t, { cibles: [], blanc: true }).ok);
+  const v = M.vueJeu(p, e.acteurs[0]);
+  assert.equal(v.etape.monVoteBlanc, true);
+  assert.equal(v.etape.votants, e.acteurs.length);
+  M.avancer(p);
+  assert.equal(p.joueurs.filter((x) => x.vivant).length, vivants);
+});

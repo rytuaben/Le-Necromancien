@@ -1,13 +1,13 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.7.3';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.3';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.3';
-import * as H from './hote.js?v=0.7.3';
-import * as M from './moteur.js?v=0.7.3';
-import { choixBot } from './bots.js?v=0.7.3';
-import { sonMort } from './sons.js?v=0.7.3';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.3';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.3';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.7.3';
+import qrcode from '../vendor/qrcode.mjs?v=0.7.4';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.4';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.4';
+import * as H from './hote.js?v=0.7.4';
+import * as M from './moteur.js?v=0.7.4';
+import { choixBot } from './bots.js?v=0.7.4';
+import { sonMort } from './sons.js?v=0.7.4';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.4';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.4';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.7.4';
 
 const $app = document.getElementById('app');
 
@@ -668,7 +668,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.7.3';
+const VERSION = '0.7.4';
 
 function render() {
   let html;
@@ -974,9 +974,15 @@ const actions = {
   choisir(el) {
     const id = Number(el.dataset.id);
     const max = Number(el.dataset.max) || 1;
+    selection.blanc = false;
     if (selection.ids.includes(id)) selection.ids = selection.ids.filter((x) => x !== id);
     else if (max === 1) selection.ids = [id];
     else if (selection.ids.length < max) selection.ids.push(id);
+    render();
+  },
+  'vote-blanc'() {
+    selection.blanc = !selection.blanc;
+    if (selection.blanc) selection.ids = [];
     render();
   },
   potion(el) {
@@ -995,6 +1001,7 @@ const actions = {
       $app.querySelectorAll('[data-action="valider"], [data-action="rien"]').forEach((b) => { b.disabled = true; });
       setTimeout(() => envoyerAction(reponse), 1900);
     }
+    else if (selection.blanc && vue?.etape?.type === 'vote') envoyerAction({ cibles: [], blanc: true });
     else envoyerAction({ cibles: selection.ids });
   },
   rien() {

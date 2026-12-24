@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.7.3';
+import { ROLE_PAR_ID } from './roles.js?v=0.7.4';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -337,6 +337,11 @@ export function repondre(partie, token, reponse = {}) {
   }
 
   if (e.type === 'vote' || e.type === 'election') {
+    // Ben (25/12) : on peut voter blanc au vote du village (le vote compte comme exprimé, contre personne).
+    if (e.type === 'vote' && reponse.blanc) {
+      e.reponses[token] = null;
+      return { ok: true };
+    }
     if (choix.length !== 1 || !e.cibles.includes(choix[0])) return { ok: false, raison: 'Choisis un joueur.' };
     if (choix[0] === token) return { ok: false, raison: 'Tu ne peux pas voter pour toi.' };
     e.reponses[token] = choix[0];
@@ -597,13 +602,16 @@ function clotureVote(partie, e) {
   const max = Math.max(0, ...Object.values(compte));
   const tetes = Object.keys(compte).filter((t) => compte[t] === max);
   if (e.type === 'election') {
-    const elu = tetes.length === 1 ? tetes[0] : tetes[Math.floor(Math.random() * tetes.length)];
+    const pool = tetes.length ? tetes : e.cibles;
+    const elu = pool.length === 1 ? pool[0] : pool[Math.floor(Math.random() * pool.length)];
     jeu.maire = elu;
-    annoncer(partie, `${j(partie, elu).nom} est élu${fem(j(partie, elu))} Maire${tetes.length > 1 ? ' (égalité départagée au hasard)' : ''}.`);
+    annoncer(partie, `${j(partie, elu).nom} est élu${fem(j(partie, elu))} Maire${pool.length > 1 ? ' (égalité départagée au hasard)' : ''}.`);
     suivante(partie);
     return;
   }
-  if (tetes.length === 1) {
+  if (!tetes.length) {
+    annoncer(partie, 'Personne n’a reçu de vote : personne n’est condamné aujourd’hui.');
+  } else if (tetes.length === 1) {
     condamner(partie, tetes[0]);
   } else {
     const maire = j(partie, jeu.maire);
@@ -856,7 +864,8 @@ export function vueJeu(partie, token) {
     // On ne vote jamais pour soi (Maire comme village).
     if (vue.etape.cibles && vue.moi) vue.etape.cibles = vue.etape.cibles.filter((id) => id !== vue.moi.id);
     if (e.type === 'vote' && e.acteurs.includes(token)) {
-      vue.etape.monVote = e.reponses[token] !== undefined ? partie.joueurs.findIndex((x) => x.token === e.reponses[token]) : null;
+      vue.etape.monVote = e.reponses[token] ? partie.joueurs.findIndex((x) => x.token === e.reponses[token]) : null;
+      vue.etape.monVoteBlanc = e.reponses[token] === null;
     }
     vue.etape.votants = Object.keys(e.reponses).length;
     vue.etape.total = e.acteurs.length;
