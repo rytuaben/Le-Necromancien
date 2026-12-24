@@ -90,10 +90,36 @@ export function rejoindre(code, handlers) {
     }
   }
 
+  let surveillance = null;
+
   function ouvrirConnexion() {
     if (arrete) return;
+    handlers.etape?.("Serveur de mise en relation joint. Recherche de l'hôte…");
     conn = peer.connect(idPeerHote(code), { reliable: true });
-    conn.on('open', () => handlers.connecte());
+    const debut = Date.now();
+    clearInterval(surveillance);
+    // Suivi de la connexion directe : sans ce suivi, un échec WebRTC laisse l'écran figé.
+    surveillance = setInterval(() => {
+      if (!conn || conn.open) {
+        clearInterval(surveillance);
+        return;
+      }
+      const pc = conn.peerConnection;
+      const ice = pc ? pc.iceConnectionState : 'en attente';
+      handlers.etape?.(`Hôte trouvé, connexion directe en cours (${ice}, ${Math.round((Date.now() - debut) / 1000)} s)…`);
+      if (ice === 'failed' || Date.now() - debut > 20000) {
+        clearInterval(surveillance);
+        handlers.erreur({ type: 'webrtc', ice });
+        const c = conn;
+        conn = null;
+        try { c.close(); } catch { /* déjà fermée */ }
+        planifier();
+      }
+    }, 1000);
+    conn.on('open', () => {
+      clearInterval(surveillance);
+      handlers.connecte();
+    });
     conn.on('data', (data) => handlers.message(data));
     conn.on('close', () => {
       handlers.perdu();
@@ -114,6 +140,7 @@ export function rejoindre(code, handlers) {
     fermer() {
       arrete = true;
       clearTimeout(essai);
+      clearInterval(surveillance);
       if (peer) peer.destroy();
     },
   };

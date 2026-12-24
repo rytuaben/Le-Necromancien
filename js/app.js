@@ -199,8 +199,15 @@ function lancerJoueur(code, nom) {
       ui.connecte = false;
       render();
     },
+    etape(texte) {
+      if (ui.connecte) return;
+      ui.erreur = texte;
+      render();
+    },
     erreur(err) {
-      if (err && err.type === 'peer-unavailable') {
+      if (err && err.type === 'webrtc') {
+        ui.erreur = `La connexion directe avec l'hôte a échoué (état : ${err.ice}). Nouvel essai…`;
+      } else if (err && err.type === 'peer-unavailable') {
         ui.erreur = `Aucune partie ${code} trouvée pour l'instant. Vérifie le code ; je réessaie toutes les 2 secondes.`;
       } else if (err && (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error')) {
         ui.erreur = 'Connexion impossible. Vérifie ta connexion internet.';
@@ -367,7 +374,7 @@ function vueHote() {
 function bandeauHote() {
   const etat = ui.erreur
     ? `<p class="alerte">${esc(ui.erreur)}</p>`
-    : (ui.serveurPret ? '' : '<p class="bandeau">Ouverture de la partie…</p>');
+    : (ui.serveurPret ? '<p class="bandeau discret">Partie ouverte ✓</p>' : '<p class="bandeau">Ouverture de la partie…</p>');
   return `${etat}<p class="bandeau discret">Garde cet écran ouvert : ton téléphone héberge la partie.</p>`;
 }
 
@@ -406,10 +413,14 @@ function vueJoueur() {
   `;
 }
 
+const VERSION = '0.2.1';
+
 function render() {
-  if (ui.ecran === 'hote') $app.innerHTML = vueHote();
-  else if (ui.ecran === 'joueur') $app.innerHTML = vueJoueur();
-  else $app.innerHTML = vueAccueil();
+  let html;
+  if (ui.ecran === 'hote') html = vueHote();
+  else if (ui.ecran === 'joueur') html = vueJoueur();
+  else html = vueAccueil();
+  $app.innerHTML = `${html}<p class="version">version ${VERSION}</p>`;
 }
 
 // ---------- Actions ----------

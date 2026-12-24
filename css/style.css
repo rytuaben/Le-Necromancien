@@ -148,3 +148,4 @@ input:focus { outline: 2px solid var(--parchemin); outline-offset: 1px; }
 .description.visible { visibility: visible; }
 .description h2 { justify-content: center; }
 .classe { color: var(--parchemin); text-align: center; margin-top: -6px; }
+.version { text-align: center; color: #5e4e42; font-size: 0.75rem; margin-top: 24px; }
