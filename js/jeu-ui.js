@@ -1,7 +1,7 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.6.9';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.7.0';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -89,7 +89,9 @@ function maCarte(vue) {
 }
 
 // Emplacement de l'œil animé (l'œil lui-même vit hors du rendu pour que ses animations ne redémarrent pas).
-const placeOeil = (mode, etat) => `<div class="place-oeil" data-oeil="${mode}" data-etat="${etat || 'sain'}"></div>`;
+// Blanc de l'œil : jaune pour le détenteur du pouvoir du Nécromancien (Succube comprise), teinté pour les infectés.
+let teinteOeil = 'sain';
+const placeOeil = (mode, etat) => `<div class="place-oeil" data-oeil="${mode}" data-etat="${etat || 'sain'}" data-blanc="${etat === 'mort' ? 'mort' : teinteOeil}"></div>`;
 
 // La carte (Tavernier) ou le jeton (Aveugle) du joueur choisi quitte sa place, glisse au centre
 // de la table en grandissant, puis se retourne.
@@ -114,6 +116,7 @@ function decouverteSurLaTable(vue, etape) {
 }
 
 function ecranNuit(vue, etape, selection) {
+  teinteOeil = vue.moi?.role === 'necromancien' ? 'necro' : vue.moi?.etat || 'sain';
   // L'œil ne s'ouvre qu'une fois que le narrateur a appelé le rôle (debut est fixé après la voix).
   if (etape.type === 'nuit' && !etape.debut && !(vue.moi && !vue.moi.vivant)) {
     return placeOeil('ferme', vue.moi?.etat) + ecranNuitCorps(vue, { ...etape, monTour: false, verifie: false, ouvreLesYeux: false, observateur: false }, selection);
