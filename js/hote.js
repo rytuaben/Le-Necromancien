@@ -1,8 +1,8 @@
 // État de la partie tenu par le téléphone de l'hôte.
 // Fonctions pures autant que possible, pour pouvoir les tester sans navigateur.
 
-import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.5.6';
-import { vueJeu } from './moteur.js?v=0.5.6';
+import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.6.0';
+import { vueJeu } from './moteur.js?v=0.6.0';
 
 export const MAX_JOUEURS = 18;
 export const MIN_JOUEURS_CONSEILLE = 6;
@@ -52,6 +52,30 @@ export function fixerBots(partie, total) {
     partie.joueurs.push({ token: `bot-${n}`, nom, estHote: false, estBot: true, role: null });
     n++;
   }
+}
+
+// Places autour de la table : l'ordre de partie.joueurs suit le sens des aiguilles d'une montre
+// (vu du dessus). Un joueur indique qui est assis juste à sa droite ; il se place juste après lui.
+export function placer(partie, token, aDroiteToken) {
+  if (partie.phase === 'jeu') return false;
+  const i = partie.joueurs.findIndex((j) => j.token === token);
+  if (i < 0 || token === aDroiteToken) return false;
+  const [moi] = partie.joueurs.splice(i, 1);
+  const k = partie.joueurs.findIndex((j) => j.token === aDroiteToken);
+  if (k < 0) { partie.joueurs.splice(i, 0, moi); return false; }
+  partie.joueurs.splice(k + 1, 0, moi);
+  return true;
+}
+
+// L'hôte décale un joueur d'une place (delta = -1 ou +1) autour de la table.
+export function decaler(partie, token, delta) {
+  if (partie.phase === 'jeu') return false;
+  const n = partie.joueurs.length;
+  const i = partie.joueurs.findIndex((j) => j.token === token);
+  if (i < 0 || n < 2) return false;
+  const k = (i + delta + n) % n;
+  [partie.joueurs[i], partie.joueurs[k]] = [partie.joueurs[k], partie.joueurs[i]];
+  return true;
 }
 
 export function retirer(partie, token) {
@@ -113,7 +137,7 @@ export function vuePour(partie, token, connectes) {
     t: 'etat',
     code: partie.code,
     phase: partie.phase,
-    moi: moi ? { nom: moi.nom, role: moi.role } : null,
+    moi: moi ? { nom: moi.nom, role: moi.role, place: partie.joueurs.indexOf(moi) } : null,
     jeu: partie.phase === 'jeu' ? vueJeu(partie, token) : null,
     joueurs: partie.joueurs.map((j) => ({
       nom: j.nom,
