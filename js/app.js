@@ -1,11 +1,11 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.6.0';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.0';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.0';
-import * as H from './hote.js?v=0.6.0';
-import * as M from './moteur.js?v=0.6.0';
-import { choixBot } from './bots.js?v=0.6.0';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.0';
-import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.6.0';
+import qrcode from '../vendor/qrcode.mjs?v=0.6.1';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.1';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.1';
+import * as H from './hote.js?v=0.6.1';
+import * as M from './moteur.js?v=0.6.1';
+import { choixBot } from './bots.js?v=0.6.1';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.1';
+import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.6.1';
 
 const $app = document.getElementById('app');
 
@@ -137,10 +137,9 @@ function lancerHote(partie) {
         ui.connexions.set(data.token, conn);
         diffuser();
       } else if (data.t === 'place') {
-        // Un joueur indique qui est assis juste à sa droite.
+        // Un joueur a fait glisser sa carte jusqu'à sa place autour de la table.
         const token = conn.metadata && conn.metadata.token;
-        const voisin = ui.partie.joueurs[Number(data.aDroite)];
-        if (token && voisin && H.placer(ui.partie, token, voisin.token)) diffuser();
+        if (token && H.placerA(ui.partie, token, data.index)) diffuser();
       } else if (data.t === 'action') {
         const token = conn.metadata && conn.metadata.token;
         if (!token || ui.connexions.get(token) !== conn) return;
@@ -410,28 +409,28 @@ function vueAccueil() {
   `;
 }
 
-// Aperçu de la table au salon, et choix de sa place (qui est assis juste à ma droite).
+// Table du salon, vue depuis la place de l'hôte (en bas) : c'est le repère commun.
+// Chacun fait glisser sa carte autour du cercle jusqu'à sa vraie place ; l'hôte peut placer
+// n'importe qui (bots compris), lui-même ne bouge pas.
 function placesAutourDeLaTable(joueurs, moi, { hote = false } = {}) {
   const n = joueurs.length;
   if (n < 2) return '';
-  const table = tableRonde(n, moi, (i) => `
-    <div class="siege ${i === moi ? 'moi' : ''}">
+  const table = tableRonde(n, 0, (i) => {
+    const mobile = i !== 0 && (hote || i === moi);
+    return `
+    <div class="siege ${i === moi ? 'moi' : ''} ${mobile ? 'mobile' : ''}" ${mobile ? `data-glisser="${i}"` : ''}>
       <img src="cartes/verso.webp" alt="" draggable="false">
       <span class="nom-place">${esc(joueurs[i].nom)}</span>
-      ${i === moi ? '<span class="etiquette">toi</span>' : ''}
-    </div>`);
-  const droite = (moi - 1 + n) % n;
-  const options = joueurs.map((j, i) => (i === moi ? '' : `<option value="${i}" ${i === droite ? 'selected' : ''}>${esc(j.nom)}</option>`)).join('');
+      ${i === 0 ? '<span class="etiquette">hôte</span>' : i === moi ? '<span class="etiquette">toi</span>' : ''}
+    </div>`;
+  });
   return `
     <section class="panneau">
       <h2>Autour de la table</h2>
-      <p class="note">Placez-vous comme autour de la vraie table : chaque écran montrera les joueurs dans cet ordre, vus depuis ta place.</p>
-      <div class="ligne choix-place">
-        <label for="a-droite">Qui est assis juste à ta droite ?</label>
-        <select id="a-droite" data-action="place">${options}</select>
-      </div>
-      ${table}
-      ${hote ? '<p class="note">Tu peux aussi décaler un joueur (ou un bot) avec les flèches de la liste.</p>' : ''}
+      <p class="note">${hote
+        ? 'Tu es en bas du cercle. Chaque joueur fait glisser sa carte jusqu’à sa vraie place autour de toi ; tu peux aussi déplacer n’importe qui (les bots par exemple).'
+        : 'L’hôte est en bas du cercle. Fais glisser ta carte jusqu’à ta vraie place autour de la table, par rapport à lui.'}</p>
+      <div class="table-salon">${table}</div>
     </section>`;
 }
 
@@ -444,7 +443,6 @@ function listeJoueurs(joueurs, { retirable = false, rolesBots = false } = {}) {
           <span class="nom">${esc(j.nom)}</span>
           ${j.estHote ? '<span class="etiquette">hôte</span>' : ''}
           ${j.estBot ? `<span class="etiquette bot">bot${rolesBots && j.role ? ` · ${esc(ROLE_PAR_ID[j.role].nom)}` : ''}</span>` : ''}
-          ${retirable ? `<button class="mini" data-action="decaler" data-token="${esc(j.token)}" data-delta="-1" aria-label="Avancer ${esc(j.nom)} d'une place">◀</button><button class="mini" data-action="decaler" data-token="${esc(j.token)}" data-delta="1" aria-label="Reculer ${esc(j.nom)} d'une place">▶</button>` : ''}
           ${retirable && !j.estHote ? `<button class="mini" data-action="retirer" data-token="${esc(j.token)}" aria-label="Retirer ${esc(j.nom)}">✕</button>` : ''}
         </li>`).join('')}
     </ul>
@@ -628,7 +626,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.6.0';
+const VERSION = '0.6.1';
 
 function render() {
   let html;
@@ -769,20 +767,6 @@ const actions = {
   'fermer-partie'() {
     if (ui.partie.joueurs.length > 1 && !confirm('Fermer la partie pour tout le monde ?')) return;
     quitterHote();
-  },
-  place(el) {
-    const aDroite = Number(el.value);
-    if (ui.ecran === 'hote') {
-      const p = ui.partie;
-      const moi = p.joueurs.find((j) => j.estHote);
-      const voisin = p.joueurs[aDroite];
-      if (voisin && H.placer(p, moi.token, voisin.token)) diffuser();
-    } else if (ui.lien) {
-      ui.lien.envoyer({ t: 'place', aDroite });
-    }
-  },
-  decaler(el) {
-    if (H.decaler(ui.partie, el.dataset.token, Number(el.dataset.delta))) diffuser();
   },
   retirer(el) {
     const token = el.dataset.token;
@@ -926,6 +910,49 @@ const actions = {
     } catch { /* partage annulé */ }
   },
 };
+
+// Glisser sa carte autour de la table du salon.
+let glisse = null;
+$app.addEventListener('pointerdown', (e) => {
+  const siege = e.target.closest('[data-glisser]');
+  if (!siege) return;
+  const table = siege.closest('.table-ronde');
+  const place = siege.closest('.place');
+  glisse = { index: Number(siege.dataset.glisser), table, place, n: table.querySelectorAll('.place').length, cible: null };
+  place.classList.add('glisse');
+  siege.setPointerCapture?.(e.pointerId);
+  e.preventDefault();
+});
+$app.addEventListener('pointermove', (e) => {
+  if (!glisse) return;
+  const r = glisse.table.getBoundingClientRect();
+  const x = e.clientX - (r.left + r.width / 2);
+  const y = e.clientY - (r.top + r.height / 2);
+  const a = Math.atan2(y, x);
+  const rayon = 50 - parseFloat(glisse.place.style.getPropertyValue('--taille')) * 0.62;
+  glisse.place.style.left = `${50 + rayon * Math.cos(a)}%`;
+  glisse.place.style.top = `${50 + rayon * Math.sin(a)}%`;
+  // Siège le plus proche (0 = l'hôte, en bas), sans jamais prendre celui de l'hôte.
+  const pas = (2 * Math.PI) / glisse.n;
+  let k = Math.round((((a - Math.PI / 2) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / pas) % glisse.n;
+  if (k === 0) k = (((a - Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI)) < Math.PI) ? 1 : glisse.n - 1;
+  glisse.cible = k;
+});
+function finGlisse() {
+  if (!glisse) return;
+  const { index, cible } = glisse;
+  glisse = null;
+  if (cible === null || cible === index) return render();
+  if (ui.ecran === 'hote') {
+    const j = ui.partie.joueurs[index];
+    if (j && H.placerA(ui.partie, j.token, cible)) diffuser(); else render();
+  } else if (ui.lien) {
+    ui.lien.envoyer({ t: 'place', index: cible });
+    render();
+  }
+}
+$app.addEventListener('pointerup', finGlisse);
+$app.addEventListener('pointercancel', finGlisse);
 
 $app.addEventListener('change', (e) => {
   const el = e.target;

@@ -1,8 +1,8 @@
 // État de la partie tenu par le téléphone de l'hôte.
 // Fonctions pures autant que possible, pour pouvoir les tester sans navigateur.
 
-import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.6.0';
-import { vueJeu } from './moteur.js?v=0.6.0';
+import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.6.1';
+import { vueJeu } from './moteur.js?v=0.6.1';
 
 export const MAX_JOUEURS = 18;
 export const MIN_JOUEURS_CONSEILLE = 6;
@@ -64,6 +64,20 @@ export function placer(partie, token, aDroiteToken) {
   const k = partie.joueurs.findIndex((j) => j.token === aDroiteToken);
   if (k < 0) { partie.joueurs.splice(i, 0, moi); return false; }
   partie.joueurs.splice(k + 1, 0, moi);
+  return true;
+}
+
+// Place un joueur à un siège précis. L'hôte reste au siège 0 (le repère de la table) :
+// les autres sièges se comptent depuis lui, dans le sens des aiguilles d'une montre.
+export function placerA(partie, token, index) {
+  if (partie.phase === 'jeu') return false;
+  const n = partie.joueurs.length;
+  const i = partie.joueurs.findIndex((j) => j.token === token);
+  if (i <= 0 || partie.joueurs[i].estHote) return false;
+  index = Math.max(1, Math.min(n - 1, Math.round(Number(index))));
+  if (!Number.isFinite(index) || index === i) return false;
+  const [moi] = partie.joueurs.splice(i, 1);
+  partie.joueurs.splice(index, 0, moi);
   return true;
 }
 
