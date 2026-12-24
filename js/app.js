@@ -1,11 +1,11 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.6.3';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.3';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.3';
-import * as H from './hote.js?v=0.6.3';
-import * as M from './moteur.js?v=0.6.3';
-import { choixBot } from './bots.js?v=0.6.3';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.3';
-import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.6.3';
+import qrcode from '../vendor/qrcode.mjs?v=0.6.4';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.4';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.4';
+import * as H from './hote.js?v=0.6.4';
+import * as M from './moteur.js?v=0.6.4';
+import { choixBot } from './bots.js?v=0.6.4';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.4';
+import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.6.4';
 
 const $app = document.getElementById('app');
 
@@ -264,6 +264,20 @@ function piloter() {
   })();
 }
 
+// Choix de la voix du narrateur parmi les voix françaises de l'appareil.
+function choixVoix() {
+  const liste = voixFrancaises();
+  if (!liste.length) return '<p class="note">Aucune voix française sur cet appareil : le narrateur sera muet.</p>';
+  const actuelle = voixActuelle();
+  const options = liste.map((v) => `<option value="${esc(v.name)}" ${v.name === actuelle ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})${v.localService ? '' : ' · en ligne'}</option>`).join('');
+  return `
+        <div class="ligne choix-voix">
+          <label for="voix-narrateur">Voix du narrateur</label>
+          <select id="voix-narrateur" data-action="choisir-voix">${options}</select>
+          <button class="mini" data-action="tester-voix" aria-label="Écouter la voix">▶</button>
+        </div>`;
+}
+
 function barreHote() {
   const jeu = ui.partie?.jeu;
   const e = jeu?.courant;
@@ -519,6 +533,7 @@ function vueHote() {
           <span class="nombre">${(r.minuteurDebat || 180) / 60} min</span>
           <button class="mini" data-action="debat-plus">+</button>
         </div>
+        ${choixVoix()}
         <button class="btn" data-action="lancer-jeu">Lancer la partie</button>
         <p class="note">Le narrateur parle depuis ce téléphone : monte le son.</p>
       </section>
@@ -639,7 +654,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.6.3';
+const VERSION = '0.6.4';
 
 function render() {
   let html;
@@ -773,6 +788,15 @@ const actions = {
   'reprendre-joueur'() {
     const r = stockage.lire('necro-rejoint');
     if (r) lancerJoueur(r.code, r.nom);
+  },
+  'choisir-voix'(el) {
+    choisirVoixParNom(el.value);
+    debloquerVoix();
+    dire('Le village s’endort. Le Nécromancien se réveille.');
+  },
+  'tester-voix'() {
+    debloquerVoix();
+    dire('Le village s’endort. Le Nécromancien se réveille.');
   },
   quitter() {
     quitterJoueur();
@@ -1057,3 +1081,6 @@ verifierMiseAJour();
     render();
   }
 }
+
+// Les voix arrivent parfois après le premier affichage : on redessine pour remplir la liste.
+if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschanged', () => { if (ui.ecran === 'hote') render(); });
