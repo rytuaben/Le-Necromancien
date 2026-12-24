@@ -462,3 +462,31 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 .vote-blanc { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 30cqw; aspect-ratio: 1; border-radius: 50%; border: 3px dashed rgba(255, 217, 180, .55); background: rgba(255, 217, 180, .08); color: #ffd9b4; font: 600 4.6cqw/1.15 system-ui, sans-serif; cursor: pointer; z-index: 2; transition: transform .25s ease, background .25s ease; }
 .vote-blanc.actuel { border-style: solid; }
 .vote-blanc.choisi { background: #ffd9b4; color: #1d150c; border-style: solid; border-color: #000; transform: translate(-50%, -50%) scale(1.12); }
+
+/* Dépouillement du vote */
+.depouillement .rang { opacity: 0; animation: apparait .7s ease var(--d) both; margin: 0 0 18px; }
+.depouillement .titre-rang { margin: 0 0 6px; color: var(--doux); font-size: .9rem; text-transform: uppercase; letter-spacing: .06em; }
+.depouillement .premier .titre-rang { color: #ffd9b4; }
+.vote-cible { width: 72px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; --taille: 18cqw; }
+.vote-cible .avatar span { font-size: 2.2rem; }
+.vote-cible > span { font-size: .9rem; margin-top: 2px; }
+.premier .vote-cible { width: 96px; }
+.premier .vote-cible .avatar span { font-size: 3rem; }
+.vote-cible.frappee .avatar { animation: coup-recu .5s ease var(--coup) both; }
+@keyframes coup-recu { 0% { transform: none; } 20% { transform: translate(0, -6px) scale(1.12) rotate(-4deg); } 45% { transform: translate(5px, 2px) rotate(3deg); } 70% { transform: translate(-3px, 0) rotate(-1deg); } 100% { transform: none; } }
+.vote-par { margin: 8px 0 6px; font-size: .8rem; color: var(--doux); font-style: italic; }
+.votants { position: relative; width: 100%; }
+.votant { position: absolute; width: 44px; display: flex; flex-direction: column; align-items: center; opacity: 0; animation: apparait .5s ease var(--d) both; }
+.votant .avatar { border-width: 2px; }
+.votant .avatar span { font-size: 1.3rem; }
+.votant > span { font-size: .65rem; white-space: nowrap; margin-top: 1px; max-width: 56px; overflow: hidden; text-overflow: ellipsis; }
+.votant.charge { animation: charge 1.4s var(--d) both; }
+@keyframes charge {
+  0% { opacity: 0; transform: translate(var(--sx), var(--sy)) scale(.5); animation-timing-function: cubic-bezier(.7, 0, 1, 1); }
+  10% { opacity: 1; }
+  40% { transform: translate(var(--hx), var(--hy)) scale(.85); animation-timing-function: ease-out; }
+  55% { opacity: 1; transform: translate(calc(var(--hx) * .7), calc(var(--hy) * .55)) scale(.9) rotate(-8deg); animation-timing-function: cubic-bezier(.3, .7, .3, 1.2); }
+  100% { opacity: 1; transform: none; }
+}
+.depouillement.sans-anim .rang, .depouillement.sans-anim .votant { animation: none; opacity: 1; }
+.depouillement.sans-anim .vote-cible .avatar { animation: none; }

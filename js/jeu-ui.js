@@ -1,8 +1,8 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.7.4';
-import { avatar } from './profils.js?v=0.7.4';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.7.5';
+import { avatar } from './profils.js?v=0.7.5';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -254,8 +254,56 @@ function listeVillage(vue, { rolesBots = null } = {}) {
     </ul>`;
 }
 
+// Dépouillement (Ben, 25/12) : le 3e, puis le 2e, puis le 1er avec « voté par ».
+// Pour le 1er, les cartes des votants foncent sur la sienne, la frappent, puis s'alignent dessous.
+const DEBUT_RANG = [4.2, 2.2, 0.3]; // 1er, 2e, 3e (secondes)
+function ecranDepouillement(vue, etape) {
+  const d = etape.depouillement;
+  const rangs = d.classement.map((c, r) => ({ ...c, r })).reverse(); // affichés du 3e au 1er
+  const titres = ['Le plus de votes', 'Deuxième', 'Troisième'];
+  const blocs = rangs.map((c) => {
+    const j = vue.joueurs[c.joueur];
+    const debutRang = DEBUT_RANG[c.r] ?? 0;
+    const premier = c.r === 0;
+    const parLigne = 5;
+    const votants = c.votants.map((id, i) => {
+      const v = vue.joueurs[id];
+      const ligne = Math.floor(i / parLigne);
+      const dansLigne = Math.min(parLigne, c.votants.length - ligne * parLigne);
+      const col = i % parLigne;
+      const x = (col - (dansLigne - 1) / 2) * 60;
+      const y = ligne * 64;
+      // Point d'impact : le centre de la carte votée, au-dessus de la rangée.
+      const hx = -x;
+      const hy = -(y + 122);
+      const sx = (col - (dansLigne - 1) / 2) * 70 + (i % 2 ? 60 : -60);
+      const sy = 150 + ligne * 30;
+      const style = `left:calc(50% + ${x}px - 22px);top:${y}px;--hx:${hx}px;--hy:${hy}px;--sx:${sx}px;--sy:${sy}px;--d:${(premier ? debutRang + 0.8 + i * 0.12 : debutRang + 0.5 + i * 0.08).toFixed(2)}s`;
+      return `<div class="votant ${premier ? 'charge' : ''}" style="${style}">${avatar(v.nom, v.profil)}<span>${esc(v.nom)}</span></div>`;
+    }).join('');
+    const lignes = Math.max(1, Math.ceil(c.votants.length / parLigne));
+    const coup = premier && c.votants.length ? `--coup:${(debutRang + 0.8 + 0.55).toFixed(2)}s` : '';
+    return `
+      <div class="rang ${premier ? 'premier' : ''}" style="--d:${debutRang}s">
+        <p class="titre-rang">${titres[c.r]} · ${c.total} vote${c.total > 1 ? 's' : ''}</p>
+        <div class="vote-cible ${coup ? 'frappee' : ''}" style="${coup}">${avatar(j.nom, j.profil)}<span>${esc(j.nom)}</span></div>
+        <p class="vote-par">voté par</p>
+        <div class="votants" style="height:${c.votants.length ? lignes * 64 : 0}px">${votants}</div>
+        ${c.corbeau ? '<p class="note">+ 1 vote du Corbeau</p>' : ''}
+        ${!c.votants.length && !c.corbeau ? '<p class="note">personne</p>' : ''}
+      </div>`;
+  }).join('');
+  return `
+    <section class="panneau centre depouillement" data-anim="depouillement-${etape.id}">
+      <h2>Le résultat du vote</h2>
+      ${blocs}
+      ${d.blancs ? `<p class="${d.blancGagne ? 'grand' : 'note'} rang" style="--d:6.5s">${d.blancs} vote${d.blancs > 1 ? 's' : ''} blanc${d.blancs > 1 ? 's' : ''}${d.blancGagne ? ' : le vote blanc l’emporte, personne n’est condamné.' : ''}</p>` : ''}
+    </section>`;
+}
+
 function ecranJour(vue, etape, selection, debut) {
   const moi = vue.moi;
+  if (etape.type === 'depouillement' && etape.depouillement) return ecranDepouillement(vue, etape);
   if (etape.type === 'revelation' && etape.revelation) {
     const r = etape.revelation;
     const etatTexte = r.etat === 'infecte' ? 'infecté' : r.etat === 'folie' ? 'en folie' : r.etat ? 'sain' : null;

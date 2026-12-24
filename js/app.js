@@ -1,13 +1,13 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.7.4';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.4';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.4';
-import * as H from './hote.js?v=0.7.4';
-import * as M from './moteur.js?v=0.7.4';
-import { choixBot } from './bots.js?v=0.7.4';
-import { sonMort } from './sons.js?v=0.7.4';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.4';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.4';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.7.4';
+import qrcode from '../vendor/qrcode.mjs?v=0.7.5';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.5';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.5';
+import * as H from './hote.js?v=0.7.5';
+import * as M from './moteur.js?v=0.7.5';
+import { choixBot } from './bots.js?v=0.7.5';
+import { sonMort } from './sons.js?v=0.7.5';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.5';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.5';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.7.5';
 
 const $app = document.getElementById('app');
 
@@ -289,7 +289,7 @@ function barreHote() {
   const e = jeu?.courant;
   if (!e) return '';
   const boutons = [];
-  if (e.type === 'matin' || e.type === 'revelation') boutons.push('<button class="btn" data-action="continuer">Continuer</button>');
+  if (e.type === 'matin' || e.type === 'revelation' || e.type === 'depouillement') boutons.push('<button class="btn" data-action="continuer">Continuer</button>');
   if (e.type === 'debat') boutons.push('<button class="btn" data-action="continuer">Passer au vote</button>');
   if (e.type === 'vote' || e.type === 'election') boutons.push('<button class="btn secondaire" data-action="continuer">Clore le vote</button>');
   if (e.type === 'fin') boutons.push('<button class="btn" data-action="retour-salon">Revenir au salon</button>');
@@ -668,7 +668,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.7.4';
+const VERSION = '0.7.5';
 
 function render() {
   let html;
