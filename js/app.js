@@ -1,11 +1,11 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.4.0';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.4.0';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.4.0';
-import * as H from './hote.js?v=0.4.0';
-import * as M from './moteur.js?v=0.4.0';
-import { choixBot } from './bots.js?v=0.4.0';
-import { ecranJeu } from './jeu-ui.js?v=0.4.0';
-import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.4.0';
+import qrcode from '../vendor/qrcode.mjs?v=0.5.0';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.5.0';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.5.0';
+import * as H from './hote.js?v=0.5.0';
+import * as M from './moteur.js?v=0.5.0';
+import { choixBot } from './bots.js?v=0.5.0';
+import { ecranJeu, jetonEtat } from './jeu-ui.js?v=0.5.0';
+import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.5.0';
 
 const $app = document.getElementById('app');
 
@@ -258,7 +258,7 @@ function barreHote() {
   const e = jeu?.courant;
   if (!e) return '';
   const boutons = [];
-  if (e.type === 'matin') boutons.push('<button class="btn" data-action="continuer">Continuer</button>');
+  if (e.type === 'matin' || e.type === 'revelation') boutons.push('<button class="btn" data-action="continuer">Continuer</button>');
   if (e.type === 'debat') boutons.push('<button class="btn" data-action="continuer">Passer au vote</button>');
   if (e.type === 'vote' || e.type === 'election') boutons.push('<button class="btn secondaire" data-action="continuer">Clore le vote</button>');
   if (e.type === 'fin') boutons.push('<button class="btn" data-action="retour-salon">Revenir au salon</button>');
@@ -269,8 +269,9 @@ function barreHote() {
       if (!x.estHote && !x.estBot) return '';
       const token = x.estHote ? null : x.token;
       const actif = (ui.vueBot || null) === token;
-      const aJouer = (e.acteurs || []).includes(x.token) && e.reponses[x.token] === undefined;
-      return `<button class="onglet ${actif ? 'actif' : ''} ${aJouer ? 'a-jouer' : ''} ${x.vivant === false ? 'mort' : ''}" data-action="voir-bot" data-token="${x.estHote ? '' : esc(x.token)}">${x.estHote ? 'Moi' : esc(x.nom)}</button>`;
+      const aJouer = ((e.acteurs || []).includes(x.token) && e.reponses[x.token] === undefined)
+        || (e.type === 'nuit' && e.infectes && x.vivant && x.etat === 'infecte');
+      return `<button class="onglet ${actif ? 'actif' : ''} ${aJouer ? 'a-jouer' : ''} ${x.vivant === false ? 'mort' : ''}" data-action="voir-bot" data-token="${x.estHote ? '' : esc(x.token)}"><img class="mini-jeton" src="jetons/${jetonEtat(x.role, x.etat)}.webp" alt="">${x.estHote ? 'Moi' : esc(x.nom)}</button>`;
     }).join('');
     selecteur = `<div class="onglets">${onglets}</div>`;
   }
@@ -451,7 +452,12 @@ function vueHote() {
     if (ui.vueBot && !p.reglages?.controleBots) ui.vueBot = null;
     const vue = M.vueJeu(p, ui.vueBot || moi.token);
     const rolesBots = {};
-    p.joueurs.forEach((j, i) => { if (j.estBot) rolesBots[i] = M.nomAffiche(j); });
+    const etatTexte = { sain: 'sain', infecte: 'infecté', folie: 'en folie' };
+    p.joueurs.forEach((j, i) => {
+      // Mode test avec contrôle des bots : l'hôte voit aussi l'état de chacun.
+      if (p.reglages?.controleBots) rolesBots[i] = `${M.nomAffiche(j)} · ${etatTexte[j.etat] || j.etat}`;
+      else if (j.estBot) rolesBots[i] = M.nomAffiche(j);
+    });
     const bandeauBot = ui.vueBot ? `<p class="bandeau">Tu vois l'écran de ${esc(p.joueurs.find((j) => j.token === ui.vueBot)?.nom)} et tu joues à sa place.</p>` : '';
     return `${ui.erreur ? `<p class="alerte">${esc(ui.erreur)}</p>` : ''}${ecranJeu(vue, selectionPour(vue), { hote: barreHote() + bandeauBot, rolesBots })}`;
   }
@@ -465,10 +471,10 @@ function vueHote() {
       <section class="panneau">
         <h2>Réglages de la partie</h2>
         <label class="case"><input type="checkbox" data-action="reglage" data-cle="gardeUneSeule" ${r.gardeUneSeule ? 'checked' : ''}> Le Garde ne bloque qu'une seule attaque</label>
-        <label class="case"><input type="checkbox" data-action="reglage" data-cle="revelerEtatALaMort" ${r.revelerEtatALaMort ? 'checked' : ''}> Révéler aussi l'état (sain ou infecté) des morts</label>
+        <label class="case"><input type="checkbox" data-action="reglage" data-cle="revelerEtatALaMort" ${r.revelerEtatALaMort !== false ? 'checked' : ''}> Révéler aussi l'état (sain ou infecté) des morts</label>
         ${p.joueurs.some((j) => j.estBot) ? `<label class="case"><input type="checkbox" data-action="reglage" data-cle="controleBots" ${r.controleBots ? 'checked' : ''}> Mode test : voir l'écran des bots et jouer à leur place</label>` : ''}
         <div class="ligne reglage-bots">
-          <label>Durée du débat</label>
+          <label>Débat et vote</label>
           <button class="mini" data-action="debat-moins">−</button>
           <span class="nombre">${(r.minuteurDebat || 180) / 60} min</span>
           <button class="mini" data-action="debat-plus">+</button>
@@ -589,7 +595,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 
 function render() {
   let html;
@@ -601,27 +607,27 @@ function render() {
 }
 
 // Fond nuit / jour et œil animé qui s'ouvre quand on peut ouvrir les yeux.
+// Œil dans la DA des cartes : aplats, papier ocre, cadre noir, iris bleu/vert comme le verso.
 const OEIL_SVG = `
-<svg viewBox="-60 -30 120 60" aria-hidden="true">
+<svg viewBox="-62 -36 124 72" aria-hidden="true">
   <defs>
-    <clipPath id="amande"><path d="M-54 0 Q0 -40 54 0 Q0 40 -54 0Z"/></clipPath>
-    <radialGradient id="iris-grad"><stop offset="0" stop-color="#f6d27a"/><stop offset=".55" stop-color="#c0782c"/><stop offset="1" stop-color="#4a1d10"/></radialGradient>
-    <radialGradient id="blanc-grad" cx=".5" cy=".4"><stop offset=".4" stop-color="#e9dcc0"/><stop offset="1" stop-color="#8f7b5c"/></radialGradient>
+    <clipPath id="amande"><path d="M-56 0 L-30 -22 L0 -30 L30 -22 L56 0 L30 22 L0 30 L-30 22Z"/></clipPath>
   </defs>
-  <g class="paupieres">
-    <g clip-path="url(#amande)">
-      <rect x="-60" y="-30" width="120" height="60" fill="url(#blanc-grad)"/>
-      <path class="veines" d="M-50 4 q10 -2 16 3 M-48 -5 q8 0 13 -4 M50 3 q-9 -3 -15 2 M47 -6 q-7 1 -12 -3" stroke="#a5452f" stroke-width="1" fill="none" opacity=".55"/>
-      <g class="regard">
-        <circle r="19" fill="url(#iris-grad)"/>
-        <circle r="19" fill="none" stroke="#2a0f08" stroke-width="2"/>
-        <ellipse class="pupille" rx="4" ry="15" fill="#0b0605"/>
-        <circle cx="-6" cy="-8" r="3" fill="#fff" opacity=".7"/>
-      </g>
+  <g clip-path="url(#amande)">
+    <rect x="-62" y="-36" width="124" height="72" fill="#ffd9b4"/>
+    <g class="regard">
+      <circle r="19" fill="#0d3f6e"/>
+      <path d="M-19 0 A19 19 0 0 0 19 0Z" transform="rotate(-35)" fill="#315912"/>
+      <circle r="19" fill="none" stroke="#000" stroke-width="3"/>
+      <path class="pupille" d="M0 -13 L4 0 L0 13 L-4 0Z" fill="#000"/>
     </g>
-    <path d="M-54 0 Q0 -40 54 0 Q0 40 -54 0Z" fill="none" stroke="#c9b48a" stroke-width="2.5" stroke-linejoin="round"/>
+    <path class="paupiere haut" d="M-62 -36 H62 V0 H-62Z" fill="#d8965a"/>
+    <path class="paupiere bas" d="M-62 0 H62 V36 H-62Z" fill="#d8965a"/>
+    <path class="clignement haut" d="M-62 -36 H62 V0 H-62Z" fill="#d8965a"/>
+    <path class="clignement bas" d="M-62 0 H62 V36 H-62Z" fill="#d8965a"/>
   </g>
-  <path class="cils" d="M-54 0 Q0 22 54 0" fill="none" stroke="#c9b48a" stroke-width="2.5" stroke-linecap="round"/>
+  <path class="fente" d="M-56 0 H56" stroke="#000" stroke-width="3"/>
+  <path d="M-56 0 L-30 -22 L0 -30 L30 -22 L56 0 L30 22 L0 30 L-30 22Z" fill="none" stroke="#000" stroke-width="5" stroke-linejoin="round"/>
 </svg>`;
 let $oeil = null;
 function ambiance() {
@@ -811,7 +817,7 @@ const actions = {
     const r = ui.partie.reglages || {};
     M.demarrerJeu(ui.partie, {
       gardeToutesAttaques: !r.gardeUneSeule,
-      revelerEtatALaMort: !!r.revelerEtatALaMort,
+      revelerEtatALaMort: r.revelerEtatALaMort !== false,
       minuteurDebat: r.minuteurDebat || 180,
     });
     pilote.etapeId = null;

@@ -1,7 +1,7 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole } from './roles.js?v=0.4.0';
+import { imageRole } from './roles.js?v=0.5.0';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -16,13 +16,17 @@ function minuteur(etape) {
   return `<p class="minuteur" data-fin="${fin}"></p>`;
 }
 
-function listeCibles(vue, ids, selection, max) {
+function listeCibles(vue, ids, selection, max, actuel = null, verts = null) {
+  const tous = verts?.length ? [...new Set([...ids, ...verts])].sort((a, b) => a - b) : ids;
   return `
     <ul class="cibles">
-      ${ids.map((id) => {
+      ${tous.map((id) => {
         const choisi = selection.ids.includes(id);
         const j = vue.joueurs[id];
-        return `<li><button class="cible ${choisi ? 'choisie' : ''}" data-action="choisir" data-id="${id}" data-max="${max}">
+        if (verts?.includes(id) && !ids.includes(id)) {
+          return `<li><button class="cible infecte" disabled>${esc(j.nom)} <span class="etiquette">infecté</span></button></li>`;
+        }
+        return `<li><button class="cible ${choisi ? 'choisie' : ''} ${id === actuel ? 'actuel' : ''}" data-action="choisir" data-id="${id}" data-max="${max}">
           ${esc(j.nom)}${j.estMaire ? ' <span class="etiquette">maire</span>' : ''}${id === vue.moi?.id ? ' <span class="etiquette">toi</span>' : ''}
         </button></li>`;
       }).join('')}
@@ -54,7 +58,7 @@ function maCarte(vue) {
       </div>
       <div class="description" data-description>
         <strong>${esc(m.nomRole)}</strong> · ${m.etat === 'infecte' ? 'infecté' : m.etat === 'folie' ? 'en folie' : 'sain'}${m.vivant ? '' : ' · mort'}
-        <div class="jetons">${jetons.map((n) => `<img src="${jeton(n)}" alt="${n}">`).join('')}</div>
+        <div class="jetons">${jetons.map((n, i) => `<img src="${jeton(n)}" alt="${n}" style="animation-delay:${120 + i * 110}ms">`).join('')}</div>
       </div>
       <span class="astuce">Appuie longuement pour voir ta carte</span>
     </div>`;
@@ -64,7 +68,20 @@ function maCarte(vue) {
 const placeOeil = (ouvert) => `<div class="place-oeil" data-oeil="${ouvert ? 'ouvert' : 'ferme'}"></div>`;
 
 function ecranNuit(vue, etape, selection) {
-  return placeOeil(etape.monTour || etape.ouvreLesYeux || (etape.observateur && etape.texte)) + ecranNuitCorps(vue, etape, selection);
+  const yeuxOuverts = etape.monTour || etape.ouvreLesYeux || (etape.observateur && etape.texte);
+  return placeOeil(yeuxOuverts) + (yeuxOuverts ? monEtat(vue) : '') + ecranNuitCorps(vue, etape, selection);
+}
+
+// Quand on ouvre les yeux la nuit, on voit tout de suite son jeton d'état : on sait dans quel camp on est.
+export function jetonEtat(role, etat) {
+  if (role === 'ermite') return etat === 'folie' ? 'ermite-folie' : 'ermite-sain';
+  return etat === 'infecte' ? 'etat-infecte' : 'etat-sain';
+}
+function monEtat(vue) {
+  const m = vue.moi;
+  if (!m) return '';
+  const texte = m.etat === 'infecte' ? 'Tu es infecté' : m.etat === 'folie' ? 'Tu es en folie' : 'Tu es sain';
+  return `<div class="mon-etat ${m.etat}"><img src="${jeton(jetonEtat(m.role, m.etat))}" alt=""><span>${texte}</span></div>`;
 }
 
 function ecranNuitCorps(vue, etape, selection) {
@@ -84,7 +101,7 @@ function ecranNuitCorps(vue, etape, selection) {
       <section class="panneau">
         <p class="consigne">${esc(etape.consigne)}</p>
         ${etape.infectesVisibles ? '<p class="note">Infectés encore en vie :</p>' : ''}
-        ${listeCibles(vue, etape.cibles, selection, etape.nb)}
+        ${listeCibles(vue, etape.cibles, selection, etape.nb, null, etape.dejaInfectes)}
         <button class="btn" data-action="valider" ${selection.ids.length === etape.nb ? '' : 'disabled'}>Valider</button>
         ${etape.optionnel ? '<button class="btn secondaire" data-action="rien">Ne rien faire</button>' : ''}
       </section>`;
@@ -112,8 +129,12 @@ function ecranSorciere(vue, etape, selection) {
   const potion = selection.potion;
   const bouton = (p, texte) => {
     const dispo = etape.potions.includes(p);
-    return `<button class="potion ${potion === p ? 'choisie' : ''}" data-action="potion" data-potion="${p}" ${dispo ? '' : 'disabled'}>
-      <img src="${jeton(dispo ? `potion-${p}` : `potion-${p}-usee`)}" alt=""><span>${texte}</span></button>`;
+    // Potion interdite par mon état : barrée (le Soin quand je suis infectée, l'Infection quand je suis saine).
+    const etat = vue.moi?.etat;
+    const interdite = (p === 'soin' && etat !== 'sain') || (p === 'infection' && etat === 'sain');
+    const usee = vue.potions && !vue.potions[p];
+    return `<button class="potion ${potion === p ? 'choisie' : ''} ${interdite ? 'barree' : ''}" data-action="potion" data-potion="${p}" ${dispo ? '' : 'disabled'}>
+      <img src="${jeton(usee ? `potion-${p}-usee` : `potion-${p}`)}" alt=""><span>${texte}</span></button>`;
   };
   let suite = '';
   if (potion === 'soin') {
@@ -151,6 +172,26 @@ function listeVillage(vue, { rolesBots = null } = {}) {
 
 function ecranJour(vue, etape, selection, debut) {
   const moi = vue.moi;
+  if (etape.type === 'revelation' && etape.revelation) {
+    const r = etape.revelation;
+    const etatTexte = r.etat === 'infecte' ? 'infecté' : r.etat === 'folie' ? 'en folie' : r.etat ? 'sain' : null;
+    return `
+      <section class="panneau centre revelation">
+        <h2>Le village a tranché</h2>
+        <p class="grand"><strong>${esc(r.nom)}</strong> est mort.</p>
+        <div class="scene-mort">
+          <div class="carte-mort"><div class="retournement">
+            <img class="face verso" src="cartes/verso.webp" alt="" draggable="false">
+            <img class="face recto" src="${imageRole(r.carte)}" alt="" draggable="false">
+          </div></div>
+          <div class="jeton-mort ${r.jetonEtat ? 'revele' : ''}"><div class="retournement">
+            <div class="face dos-jeton">?</div>
+            ${r.jetonEtat ? `<img class="face recto" src="${jeton(r.jetonEtat)}" alt="" draggable="false">` : ''}
+          </div></div>
+        </div>
+        <p class="annonce-mort">C'était <strong>${esc(r.nomRole)}</strong>${etatTexte ? `, <strong>${etatTexte}</strong>` : ''}.</p>
+      </section>`;
+  }
   if (etape.type === 'matin') {
     return `
       <section class="panneau">
@@ -169,17 +210,22 @@ function ecranJour(vue, etape, selection, debut) {
   if (etape.type === 'vote' || etape.type === 'election') {
     const titre = etape.type === 'election' ? 'Élection du Maire' : 'Vote du village';
     if (etape.monTour) {
+      const dejaVote = etape.monVote !== null && etape.monVote !== undefined;
       return `
         <section class="panneau">
           <h2>${titre}</h2>
+          ${etape.type === 'vote' ? minuteur(etape) : ''}
           <p class="consigne">${esc(etape.consigne)}</p>
-          ${listeCibles(vue, etape.cibles, selection, 1)}
-          <button class="btn" data-action="valider" ${selection.ids.length === 1 ? '' : 'disabled'}>Voter</button>
+          ${dejaVote ? `<p class="centre">Ton vote actuel : <strong>${esc(nom(vue, etape.monVote))}</strong></p>` : ''}
+          ${listeCibles(vue, etape.cibles, selection, 1, etape.monVote)}
+          <button class="btn" data-action="valider" ${selection.ids.length === 1 && selection.ids[0] !== etape.monVote ? '' : 'disabled'}>${dejaVote ? 'Changer mon vote' : 'Voter'}</button>
+          ${etape.type === 'vote' ? `<p class="note centre">${etape.votants} / ${etape.total} ont voté</p>` : ''}
         </section>`;
     }
     return `
       <section class="panneau centre">
         <h2>${titre}</h2>
+        ${etape.type === 'vote' ? minuteur(etape) : ''}
         <p>${moi?.vivant ? 'Ton vote est enregistré.' : 'Les vivants votent.'}</p>
         <p class="grand">${etape.votants} / ${etape.total} votes</p>
       </section>`;
