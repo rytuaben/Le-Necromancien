@@ -1,7 +1,7 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole } from './roles.js?v=0.5.1';
+import { imageRole } from './roles.js?v=0.5.2';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -110,8 +110,11 @@ function ecranNuitCorps(vue, etape, selection) {
     return `
       <section class="panneau centre nuit-infectes">
         <img class="resultat-img jeton" src="${jeton('etat-infecte')}" alt="">
-        <p class="grand">Ouvre les yeux : tu es infecté.</p>
-        <p>Repère les autres infectés autour de la table, en silence.</p>
+        ${vue.moi?.role === 'necromancien'
+          ? `<p class="grand">Les infectés ouvrent les yeux.</p>
+        <p>À toi de voir : ouvre les yeux pour les découvrir, ou garde-les fermés pour cacher ton identité. Tu sais déjà qui est infecté : ils sont en vert quand tu choisis ta cible.</p>`
+          : `<p class="grand">Ouvre les yeux : tu es infecté.</p>
+        <p>Repère les autres infectés autour de la table, en silence.</p>`}
       </section>`;
   }
   if (etape.observateur && etape.texte) {
