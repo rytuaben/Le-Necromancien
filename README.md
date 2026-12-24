@@ -21,12 +21,12 @@ L'app remplace le MJ : chaque joueur rejoint la partie avec son propre télépho
 ## Technique
 
 - Site statique, sans étape de compilation : HTML, CSS et modules JavaScript.
-- Le téléphone de l'hôte fait office de serveur. Les joueurs s'y connectent en pair-à-pair (WebRTC) avec [PeerJS](https://peerjs.com/) ; le serveur public de PeerJS sert uniquement à la mise en relation.
+- Le téléphone de l'hôte tient la partie. Les messages passent par un relais public MQTT ([broker.emqx.io](https://www.emqx.com/en/mqtt/public-mqtt5-broker)), ce qui fonctionne sur n'importe quel réseau, et sont **chiffrés de bout en bout** (ECDH + AES-GCM) : le relais ne peut pas lire les rôles.
 - Tests de la logique : `npm test` (Node 20 ou plus).
-- Tests en local avec un serveur PeerJS privé : ajouter `?serveur=localhost:9000` à l'adresse.
+- Tests en local avec un relais privé : ajouter `?relais=ws://localhost:8888` à l'adresse.
 
 ## Licences
 
 - **Code** : licence MIT, voir [LICENSE](LICENSE).
 - **Illustrations** (dossiers `cartes/` et `jetons/`) : © Benjamin Grolaux, sous licence [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.fr), voir [cartes/LICENSE.md](cartes/LICENSE.md). Réutilisation permise à des fins non commerciales, en citant l'auteur.
-- Bibliothèques incluses dans `vendor/` : PeerJS (MIT) et qrcode-generator de Kazuhiko Arase (MIT).
+- Bibliothèques incluses dans `vendor/` : MQTT.js (MIT) et qrcode-generator de Kazuhiko Arase (MIT).

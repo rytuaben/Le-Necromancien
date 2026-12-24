@@ -96,7 +96,7 @@ function diffuser() {
   render();
 }
 
-function lancerHote(partie, tentative = 0) {
+function lancerHote(partie) {
   ui.ecran = 'hote';
   ui.partie = partie;
   ui.erreur = null;
@@ -109,6 +109,7 @@ function lancerHote(partie, tentative = 0) {
   ui.serveur = demarrerHote(partie.code, {
     ouvert() {
       ui.serveurPret = true;
+      ui.erreur = null;
       render();
     },
     message(conn, data) {
@@ -135,21 +136,23 @@ function lancerHote(partie, tentative = 0) {
       }
     },
     erreur(err) {
-      if (err && err.type === 'unavailable-id' && tentative < 6) {
-        // Après un rechargement, le serveur de mise en relation garde l'ancien code réservé quelques secondes.
+      if (err && err.type === 'unavailable-id') {
         ui.serveur.fermer();
-        setTimeout(() => ui.ecran === 'hote' && lancerHote(ui.partie, tentative + 1), 2500);
+        if (ui.partie.phase === 'salon' && ui.partie.joueurs.length === 1) {
+          // Code déjà pris par une autre partie : on en tire un autre, personne ne l'a encore vu.
+          ui.partie.code = nouveauCode();
+          lancerHote(ui.partie);
+        } else {
+          ui.erreur = `Le code ${partie.code} est utilisé par une autre partie. Ferme cette partie et crées-en une nouvelle.`;
+          render();
+        }
         return;
       }
-      if (err && err.type === 'unavailable-id') {
-        ui.erreur = `Le code ${partie.code} est déjà utilisé, sans doute par un autre onglet. Ferme-le, ou crée une nouvelle partie.`;
-      } else if (err && (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error')) {
-        ui.erreur = 'Connexion au serveur de mise en relation impossible. Vérifie ta connexion internet.';
+      if (err && err.type === 'network') {
+        ui.erreur = 'Connexion au relais perdue. Vérifie ta connexion internet ; je réessaie toutes les 2 secondes.';
         ui.serveurPret = false;
-      } else {
-        return; // erreurs liées à un seul joueur : sans importance pour l'hôte
+        render();
       }
-      render();
     },
   });
   render();
@@ -206,11 +209,11 @@ function lancerJoueur(code, nom) {
     },
     erreur(err) {
       if (err && err.type === 'webrtc') {
-        ui.erreur = `La connexion directe avec l'hôte a échoué (état : ${err.ice}). Nouvel essai…`;
+        ui.erreur = 'Connexion impossible pour le moment. Nouvel essai…';
       } else if (err && err.type === 'peer-unavailable') {
-        ui.erreur = `Aucune partie ${code} trouvée pour l'instant. Vérifie le code ; je réessaie toutes les 2 secondes.`;
-      } else if (err && (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error')) {
-        ui.erreur = 'Connexion impossible. Vérifie ta connexion internet.';
+        ui.erreur = `Aucune partie ${code} ouverte pour l'instant. Vérifie le code ; j'attends que l'hôte apparaisse.`;
+      } else if (err && err.type === 'network') {
+        ui.erreur = 'Connexion au relais impossible. Vérifie ta connexion internet ; je réessaie.';
       }
       ui.connecte = false;
       render();
@@ -245,7 +248,7 @@ function vueAccueil() {
 
   return `
     <header class="titre">
-      <img src="cartes/necromancien.webp" alt="" class="titre-img" draggable="false">
+      <span class="titre-img"><img src="cartes/necromancien.webp" alt="" draggable="false"></span>
       <h1>L'éveil du Nécromancien</h1>
     </header>
     ${ui.erreur ? `<p class="alerte">${esc(ui.erreur)}</p>` : ''}
@@ -413,7 +416,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.2.1';
+const VERSION = '0.3.0';
 
 function render() {
   let html;

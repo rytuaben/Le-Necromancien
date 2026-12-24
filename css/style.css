@@ -36,7 +36,9 @@ h2 { font-size: 1.25rem; display: flex; align-items: center; gap: 8px; }
 h2 small { color: var(--doux); font-size: 0.85em; }
 
 .titre { text-align: center; margin: 8px 0 20px; }
-.titre-img { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; border: 3px solid var(--sang); }
+.titre-img { display: inline-block; width: 120px; height: 120px; border-radius: 50%; overflow: hidden; border: 3px solid var(--sang); }
+/* L'illustration a un cadre noir : on l'agrandit pour que seul l'intérieur apparaisse dans le cercle. */
+.titre-img img { display: block; width: 100%; height: 100%; transform: scale(1.1); }
 
 .panneau {
   background: var(--panneau);
