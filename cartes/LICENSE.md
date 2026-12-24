@@ -1,6 +1,6 @@
 # Licence des illustrations
 
-Les illustrations de ce dossier (cartes des rôles et verso) sont © Benjamin Grolaux.
+Les illustrations de ce dossier (cartes, verso et jetons) sont © Benjamin Grolaux.
 
 Elles sont mises à disposition selon les termes de la licence **Creative Commons Attribution - Pas d'Utilisation Commerciale 4.0 International (CC BY-NC 4.0)** :
 https://creativecommons.org/licenses/by-nc/4.0/deed.fr

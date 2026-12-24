@@ -28,5 +28,5 @@ L'app remplace le MJ : chaque joueur rejoint la partie avec son propre télépho
 ## Licences
 
 - **Code** : licence MIT, voir [LICENSE](LICENSE).
-- **Illustrations** (dossier `cartes/`) : © Benjamin Grolaux, sous licence [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.fr), voir [cartes/LICENSE.md](cartes/LICENSE.md). Réutilisation permise à des fins non commerciales, en citant l'auteur.
+- **Illustrations** (dossiers `cartes/` et `jetons/`) : © Benjamin Grolaux, sous licence [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.fr), voir [cartes/LICENSE.md](cartes/LICENSE.md). Réutilisation permise à des fins non commerciales, en citant l'auteur.
 - Bibliothèques incluses dans `vendor/` : PeerJS (MIT) et qrcode-generator de Kazuhiko Arase (MIT).
