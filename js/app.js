@@ -1,13 +1,13 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.7.2';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.2';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.2';
-import * as H from './hote.js?v=0.7.2';
-import * as M from './moteur.js?v=0.7.2';
-import { choixBot } from './bots.js?v=0.7.2';
-import { sonMort } from './sons.js?v=0.7.2';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.2';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.2';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.7.2';
+import qrcode from '../vendor/qrcode.mjs?v=0.7.3';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.3';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.3';
+import * as H from './hote.js?v=0.7.3';
+import * as M from './moteur.js?v=0.7.3';
+import { choixBot } from './bots.js?v=0.7.3';
+import { sonMort } from './sons.js?v=0.7.3';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.3';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.3';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.7.3';
 
 const $app = document.getElementById('app');
 
@@ -668,7 +668,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.7.2';
+const VERSION = '0.7.3';
 
 function render() {
   let html;
@@ -1108,8 +1108,10 @@ $app.addEventListener('pointermove', (e) => {
 });
 function finGlisse() {
   if (!glisse) return;
-  const { index, cible } = glisse;
+  const { index, cible, table } = glisse;
   glisse = null;
+  // La carte déplacée a gardé sa position du glisser : on redessine toute la table au propre.
+  sources.delete(table);
   if (cible === null || cible === index) return render();
   if (ui.ecran === 'hote') {
     const j = ui.partie.joueurs[index];
