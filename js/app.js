@@ -1,12 +1,13 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.7.0';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.0';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.0';
-import * as H from './hote.js?v=0.7.0';
-import * as M from './moteur.js?v=0.7.0';
-import { choixBot } from './bots.js?v=0.7.0';
-import { sonMort } from './sons.js?v=0.7.0';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.0';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.0';
+import qrcode from '../vendor/qrcode.mjs?v=0.7.1';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.1';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.1';
+import * as H from './hote.js?v=0.7.1';
+import * as M from './moteur.js?v=0.7.1';
+import { choixBot } from './bots.js?v=0.7.1';
+import { sonMort } from './sons.js?v=0.7.1';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.1';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.1';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.7.1';
 
 const $app = document.getElementById('app');
 
@@ -128,7 +129,7 @@ function lancerHote(partie) {
     message(conn, data) {
       if (!data || typeof data !== 'object') return;
       if (data.t === 'entrer') {
-        const r = H.accueillir(ui.partie, String(data.token || ''), String(data.nom || ''), data.pronom);
+        const r = H.accueillir(ui.partie, String(data.token || ''), String(data.nom || ''), data.pronom, data.profil);
         if (!r.ok) {
           conn.send({ t: 'refus', raison: r.raison });
           setTimeout(() => conn.close(), 500);
@@ -339,7 +340,7 @@ function lancerJoueur(code, nom) {
     connecte() {
       ui.connecte = true;
       ui.erreur = null;
-      ui.lien.envoyer({ t: 'entrer', token: TOKEN, nom, pronom: monPronom() });
+      ui.lien.envoyer({ t: 'entrer', token: TOKEN, nom, pronom: monPronom(), profil: monProfil() });
       render();
     },
     message(data) {
@@ -420,6 +421,10 @@ function vueAccueil() {
         <span>Le narrateur dit :</span>
         ${['il', 'elle'].map((p) => `<label class="case"><input type="radio" name="pronom" value="${p}" ${(stockage.lire('necro-pronom') || 'il') === p ? 'checked' : ''}> ${p}</label>`).join('')}
       </div>
+      <label>Ta couleur à table</label>
+      <div class="choix-profil" role="radiogroup" aria-label="Couleur du profil">
+        ${PROFILS.map((p) => `<label class="pastille" title="${p.nom}"><input type="radio" name="profil" value="${p.id}" ${monProfil() === p.id ? 'checked' : ''}><span style="${styleProfil(p.id)}">${esc((prenom || '?')[0].toLocaleUpperCase('fr-BE'))}</span></label>`).join('')}
+      </div>
     </section>
     ${codeDansLien ? `
       <section class="panneau">
@@ -452,7 +457,7 @@ function placesAutourDeLaTable(joueurs, moi, { hote = false } = {}) {
     const mobile = i !== 0 && (hote || i === moi);
     return `
     <div class="siege ${i === moi ? 'moi' : ''} ${mobile ? 'mobile' : ''}" ${mobile ? `data-glisser="${i}"` : ''}>
-      <img src="cartes/verso.webp" alt="" draggable="false">
+      ${avatar(joueurs[i].nom, joueurs[i].profil)}
       <span class="nom-place">${esc(joueurs[i].nom)}</span>
       ${i === 0 ? '<span class="etiquette">hôte</span>' : i === moi ? '<span class="etiquette">toi</span>' : ''}
     </div>`;
@@ -663,7 +668,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 
 function render() {
   let html;
@@ -742,8 +747,8 @@ const OEIL_SVG = `
       <circle r="19" fill="none" stroke="#000" stroke-width="3"/>
       <g class="parallaxe"><path class="pupille" d="M0 -13 L4 0 L0 13 L-4 0Z" fill="#000"/></g>
     </g>
-    <path class="paupiere haut" d="M-62 -36 H62 V0 H-62Z"/>
-    <path class="paupiere bas" d="M-62 0 H62 V36 H-62Z"/>
+    <path class="paupiere haut" d="M-62 -37 H62 V1 H-62Z"/>
+    <path class="paupiere bas" d="M-62 -1 H62 V37 H-62Z"/>
     <path class="clignement haut" d="M-62 -36 H62 V0 H-62Z"/>
     <path class="clignement bas" d="M-62 0 H62 V36 H-62Z"/>
   </g>
@@ -752,6 +757,7 @@ const OEIL_SVG = `
 let $oeil = null;
 let transitionAmbiance = 0;
 let finTransition = null;
+let finRendort = null;
 function ambiance() {
   const entete = $app.querySelector('.entete-jeu');
   const mode = entete ? (entete.classList.contains('nuit') ? 'nuit' : 'jour') : '';
@@ -786,7 +792,15 @@ function ambiance() {
   const r = place.getBoundingClientRect();
   $oeil.style.top = `${r.top + window.scrollY}px`;
   $oeil.classList.add('visible');
-  $oeil.classList.toggle('ouvert', place.dataset.oeil === 'ouvert');
+  const etaitOuvert = $oeil.classList.contains('ouvert');
+  const ouvert = place.dataset.oeil === 'ouvert';
+  if (etaitOuvert && !ouvert && place.dataset.oeil === 'ferme') {
+    $oeil.classList.add('rendort');
+    clearTimeout(finRendort);
+    finRendort = setTimeout(() => $oeil.classList.remove('rendort'), 2100);
+  }
+  if (ouvert) $oeil.classList.remove('rendort');
+  $oeil.classList.toggle('ouvert', ouvert);
   $oeil.classList.toggle('entrouvert', place.dataset.oeil === 'entrouvert');
   $oeil.classList.toggle('mort', place.dataset.oeil === 'mort');
   if ($oeil.dataset.etat !== place.dataset.etat) $oeil.dataset.etat = place.dataset.etat;
@@ -841,6 +855,12 @@ function envoyerAction(reponse) {
   }
 }
 
+function monProfil() {
+  let p = profilValide(stockage.lire('necro-profil'));
+  if (!p) { p = profilAuHasard(); stockage.ecrire('necro-profil', p); }
+  return p;
+}
+
 function monPronom() {
   return stockage.lire('necro-pronom') === 'elle' ? 'elle' : 'il';
 }
@@ -857,6 +877,8 @@ function lirePrenom() {
   stockage.ecrire('necro-prenom', nom);
   const pronom = document.querySelector('input[name="pronom"]:checked')?.value;
   if (pronom) stockage.ecrire('necro-pronom', pronom);
+  const profil = document.querySelector('input[name="profil"]:checked')?.value;
+  if (profil) stockage.ecrire('necro-profil', profil);
   return nom;
 }
 
@@ -864,7 +886,7 @@ const actions = {
   creer() {
     const nom = lirePrenom();
     if (!nom) return;
-    lancerHote(H.creerPartie(nouveauCode(), TOKEN, nom, monPronom()));
+    lancerHote(H.creerPartie(nouveauCode(), TOKEN, nom, monPronom(), monProfil()));
   },
   rejoindre(el) {
     const nom = lirePrenom();
@@ -1112,6 +1134,13 @@ $app.addEventListener('click', (e) => {
   if (!el || el.disabled || el.tagName === 'SELECT') return;
   const action = actions[el.dataset.action];
   if (action) action(el);
+});
+
+// L'initiale des pastilles de couleur suit le prénom tapé.
+$app.addEventListener('input', (e) => {
+  if (e.target.id !== 'prenom') return;
+  const initiale = (e.target.value.trim()[0] || '?').toLocaleUpperCase('fr-BE');
+  for (const el of $app.querySelectorAll('.pastille span')) el.textContent = initiale;
 });
 
 $app.addEventListener('keydown', (e) => {

@@ -1,7 +1,8 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.7.0';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.7.1';
+import { avatar } from './profils.js?v=0.7.1';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -43,9 +44,9 @@ function listeCibles(vue, ids, selection, max, actuel = null, verts = null, marq
   const moi = vue.moi?.id ?? 0;
   return tableRonde(vue.joueurs.length, moi, (id) => {
     const j = vue.joueurs[id];
-    const carte = j.carteRevelee ? imageRole(j.carteRevelee) : 'cartes/verso.webp';
+    const visuel = j.carteRevelee ? `<img src="${imageRole(j.carteRevelee)}" alt="" draggable="false">` : avatar(j.nom, j.profil);
     const etiquettes = `${j.estMaire ? '<span class="etiquette">maire</span>' : ''}${id === moi ? '<span class="etiquette">toi</span>' : ''}`;
-    const contenu = `<img src="${carte}" alt="" draggable="false"><span class="nom-place">${esc(j.nom)}</span>${etiquettes}`;
+    const contenu = `${visuel}<span class="nom-place">${esc(j.nom)}</span>${etiquettes}`;
     if (verts?.includes(id)) {
       return `<div class="siege infecte">${contenu}<span class="etiquette">infecté</span></div>`;
     }
@@ -110,7 +111,7 @@ function decouverteSurLaTable(vue, etape) {
   const voyage = `<div class="voyage ${etape.carte ? '' : 'jeton'}" style="--x0n:${p.x.toFixed(2)};--y0n:${p.y.toFixed(2)};--t0n:${p.taille.toFixed(2)}"><div class="retournement">${dos}${face}</div></div>`;
   return tableRonde(n, moi, (i) => `
     <div class="siege inactif ${i === cible ? 'vide' : ''}">
-      <img src="cartes/verso.webp" alt="" draggable="false">
+      ${avatar(vue.joueurs[i].nom, vue.joueurs[i].profil)}
       <span class="nom-place">${esc(vue.joueurs[i].nom)}</span>
     </div>`, voyage);
 }
