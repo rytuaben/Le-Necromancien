@@ -7,8 +7,8 @@
 //   eveil-necromancien/v1/ABCD/h/<joueur>    joueur -> hôte
 //   eveil-necromancien/v1/ABCD/c/<joueur>    hôte -> joueur
 
-import mqtt from '../vendor/mqtt.esm.js?v=0.6.1';
-import { nouvellePaire, importerPrivee, cleCommune, chiffrer, dechiffrer } from './chiffre.js?v=0.6.1';
+import mqtt from '../vendor/mqtt.esm.js?v=0.6.2';
+import { nouvellePaire, importerPrivee, cleCommune, chiffrer, dechiffrer } from './chiffre.js?v=0.6.2';
 
 const RELAIS_PAR_DEFAUT = 'wss://broker.emqx.io:8084/mqtt';
 const RACINE = 'eveil-necromancien/v1/';
@@ -127,7 +127,11 @@ export function demarrerHote(code, handlers) {
         conn.dernier = Date.now();
         if (data && data.t !== 'ping') presente = true;
         // Un joueur inconnu (nouveau, ou après un redémarrage de l'hôte) est invité à se présenter.
-        if (data && data.t === 'ping') conn.send({ t: presente ? 'pong' : 'qui' });
+        if (data && data.t === 'ping') {
+          conn.send({ t: presente ? 'pong' : 'qui' });
+          // Le ping porte la version d'état que le joueur a reçue : l'app renvoie l'état s'il a manqué un message.
+          if (presente && conn.open && handlers.ping) handlers.ping(conn, data);
+        }
         else if (conn.open) handlers.message(conn, data);
       }).catch(() => { /* message illisible : ignoré */ });
     };
@@ -332,6 +336,8 @@ export function rejoindre(code, handlers) {
           marquerConnecte();
         } else if (data.t === 'pong') {
           dernierHote = Date.now();
+          // L'hôte nous connaît toujours : on se considère reconnecté.
+          if (!connecte) marquerConnecte();
         } else if (data.t === 'ferme') {
           marquerPerdu();
         } else {
@@ -348,7 +354,7 @@ export function rejoindre(code, handlers) {
     client.on('error', () => handlers.erreur({ type: 'network' }));
 
     minuterie = setInterval(() => {
-      if (cleHote && client.connected) envoyer({ t: 'ping' });
+      if (cleHote && client.connected) envoyer({ t: 'ping', v: handlers.version ? handlers.version() : undefined });
       if (connecte && Date.now() - dernierHote > SILENCE_MAX_MS) marquerPerdu();
     }, PING_MS);
   })();
