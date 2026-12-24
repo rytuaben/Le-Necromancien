@@ -1,12 +1,12 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.6.8';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.8';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.8';
-import * as H from './hote.js?v=0.6.8';
-import * as M from './moteur.js?v=0.6.8';
-import { choixBot } from './bots.js?v=0.6.8';
-import { sonMort } from './sons.js?v=0.6.8';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.8';
-import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.6.8';
+import qrcode from '../vendor/qrcode.mjs?v=0.6.9';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.9';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.9';
+import * as H from './hote.js?v=0.6.9';
+import * as M from './moteur.js?v=0.6.9';
+import { choixBot } from './bots.js?v=0.6.9';
+import { sonMort } from './sons.js?v=0.6.9';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.9';
+import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.6.9';
 
 const $app = document.getElementById('app');
 
@@ -128,7 +128,7 @@ function lancerHote(partie) {
     message(conn, data) {
       if (!data || typeof data !== 'object') return;
       if (data.t === 'entrer') {
-        const r = H.accueillir(ui.partie, String(data.token || ''), String(data.nom || ''));
+        const r = H.accueillir(ui.partie, String(data.token || ''), String(data.nom || ''), data.pronom);
         if (!r.ok) {
           conn.send({ t: 'refus', raison: r.raison });
           setTimeout(() => conn.close(), 500);
@@ -335,7 +335,7 @@ function lancerJoueur(code, nom) {
     connecte() {
       ui.connecte = true;
       ui.erreur = null;
-      ui.lien.envoyer({ t: 'entrer', token: TOKEN, nom });
+      ui.lien.envoyer({ t: 'entrer', token: TOKEN, nom, pronom: monPronom() });
       render();
     },
     message(data) {
@@ -412,6 +412,10 @@ function vueAccueil() {
     <section class="panneau">
       <label for="prenom">Ton prénom</label>
       <input id="prenom" maxlength="20" autocomplete="given-name" value="${esc(prenom)}" placeholder="Ex. : Ben">
+      <div class="choix-pronom" role="radiogroup" aria-label="Pronom">
+        <span>Le narrateur dit :</span>
+        ${['il', 'elle'].map((p) => `<label class="case"><input type="radio" name="pronom" value="${p}" ${(stockage.lire('necro-pronom') || 'il') === p ? 'checked' : ''}> ${p}</label>`).join('')}
+      </div>
     </section>
     ${codeDansLien ? `
       <section class="panneau">
@@ -526,7 +530,6 @@ function vueHote() {
       <section class="panneau">
         <h2>Réglages de la partie</h2>
         <label class="case"><input type="checkbox" data-action="reglage" data-cle="gardeUneSeule" ${r.gardeUneSeule ? 'checked' : ''}> Le Garde ne bloque qu'une seule attaque</label>
-        <label class="case"><input type="checkbox" data-action="reglage" data-cle="revelerEtatALaMort" ${r.revelerEtatALaMort !== false ? 'checked' : ''}> Révéler aussi l'état (sain ou infecté) des morts</label>
         ${p.joueurs.some((j) => j.estBot) ? `<label class="case"><input type="checkbox" data-action="reglage" data-cle="controleBots" ${r.controleBots ? 'checked' : ''}> Mode test : voir l'écran des bots et jouer à leur place</label>` : ''}
         <div class="ligne reglage-bots">
           <label>Débat et vote</label>
@@ -655,7 +658,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.6.8';
+const VERSION = '0.6.9';
 
 function render() {
   let html;
@@ -751,11 +754,17 @@ function ambiance() {
 }
 
 // Une animation d'entrée ne joue qu'une fois, même si l'écran est redessiné entre-temps.
-const animationsJouees = new Set();
+const animationsJouees = new Map();
+// Une animation déjà commencée reprend là où elle en était si l'écran est redessiné
+// (sinon elle sautait à la fin ou recommençait) ; au-delà de 8 s, on affiche l'état final.
 function figerAnimations() {
+  const maintenant = performance.now();
   for (const el of $app.querySelectorAll('[data-anim]')) {
-    if (animationsJouees.has(el.dataset.anim)) el.classList.add('sans-anim');
-    else animationsJouees.add(el.dataset.anim);
+    const debut = animationsJouees.get(el.dataset.anim);
+    if (debut === undefined) { animationsJouees.set(el.dataset.anim, maintenant); continue; }
+    const ecoule = maintenant - debut;
+    if (ecoule > 8000) { el.classList.add('sans-anim'); continue; }
+    for (const a of el.getAnimations({ subtree: true })) a.currentTime = ecoule;
   }
 }
 
@@ -792,6 +801,10 @@ function envoyerAction(reponse) {
   }
 }
 
+function monPronom() {
+  return stockage.lire('necro-pronom') === 'elle' ? 'elle' : 'il';
+}
+
 function lirePrenom() {
   const champ = document.getElementById('prenom');
   const nom = (champ ? champ.value : '').trim();
@@ -802,6 +815,8 @@ function lirePrenom() {
     return null;
   }
   stockage.ecrire('necro-prenom', nom);
+  const pronom = document.querySelector('input[name="pronom"]:checked')?.value;
+  if (pronom) stockage.ecrire('necro-pronom', pronom);
   return nom;
 }
 
@@ -809,7 +824,7 @@ const actions = {
   creer() {
     const nom = lirePrenom();
     if (!nom) return;
-    lancerHote(H.creerPartie(nouveauCode(), TOKEN, nom));
+    lancerHote(H.creerPartie(nouveauCode(), TOKEN, nom, monPronom()));
   },
   rejoindre(el) {
     const nom = lirePrenom();
@@ -958,7 +973,7 @@ const actions = {
     const r = ui.partie.reglages || {};
     M.demarrerJeu(ui.partie, {
       gardeToutesAttaques: !r.gardeUneSeule,
-      revelerEtatALaMort: r.revelerEtatALaMort !== false,
+      revelerEtatALaMort: true, // Ben : toujours annoncé, sinon personne ne sait s'il avance
       minuteurDebat: r.minuteurDebat || 180,
     });
     pilote.etapeId = null;

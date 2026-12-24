@@ -1,7 +1,7 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.6.8';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.6.9';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -105,7 +105,7 @@ function decouverteSurLaTable(vue, etape) {
     return `<div class="${etape.carte ? 'carte-decouverte' : 'jeton-decouvert'}"><div class="retournement">${dos}${face}</div></div>`;
   }
   const p = positionPlace(n, moi, cible);
-  const voyage = `<div class="voyage ${etape.carte ? '' : 'jeton'}" style="--x0:${p.x.toFixed(2)}%;--y0:${p.y.toFixed(2)}%;--t0:${p.taille.toFixed(2)}cqw"><div class="retournement">${dos}${face}</div></div>`;
+  const voyage = `<div class="voyage ${etape.carte ? '' : 'jeton'}" style="--x0n:${p.x.toFixed(2)};--y0n:${p.y.toFixed(2)};--t0n:${p.taille.toFixed(2)}"><div class="retournement">${dos}${face}</div></div>`;
   return tableRonde(n, moi, (i) => `
     <div class="siege inactif ${i === cible ? 'vide' : ''}">
       <img src="cartes/verso.webp" alt="" draggable="false">

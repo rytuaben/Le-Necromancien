@@ -1,6 +1,6 @@
 // Voix du narrateur, jouée par le téléphone de l'hôte : enregistrements de Ben, sinon synthèse vocale.
 
-import { PHRASES, normaliser } from './phrases.js?v=0.6.8';
+import { PHRASES, normaliser } from './phrases.js?v=0.6.9';
 
 let voix = null;
 let actif = true;
