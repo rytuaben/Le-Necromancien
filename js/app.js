@@ -1,11 +1,11 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.6.2';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.2';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.2';
-import * as H from './hote.js?v=0.6.2';
-import * as M from './moteur.js?v=0.6.2';
-import { choixBot } from './bots.js?v=0.6.2';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.2';
-import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.6.2';
+import qrcode from '../vendor/qrcode.mjs?v=0.6.3';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.6.3';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.6.3';
+import * as H from './hote.js?v=0.6.3';
+import * as M from './moteur.js?v=0.6.3';
+import { choixBot } from './bots.js?v=0.6.3';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.6.3';
+import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.6.3';
 
 const $app = document.getElementById('app');
 
@@ -498,7 +498,8 @@ function vueHote() {
       else if (j.estBot) rolesBots[i] = M.nomAffiche(j);
     });
     const bandeauBot = ui.vueBot ? `<p class="bandeau">Tu vois l'écran de ${esc(p.joueurs.find((j) => j.token === ui.vueBot)?.nom)} et tu joues à sa place.</p>` : '';
-    return `${ui.erreur ? `<p class="alerte">${esc(ui.erreur)}</p>` : ''}${ecranJeu(vue, selectionPour(vue), { hote: barreHote() + bandeauBot, rolesBots })}`;
+    return `${ui.erreur ? `<p class="alerte">${esc(ui.erreur)}</p>` : ''}${ecranJeu(vue, selectionPour(vue), { hote: barreHote() + bandeauBot, rolesBots })}
+      ${p.jeu?.vainqueur ? '' : '<section class="panneau sortie"><button class="btn secondaire" data-action="interrompre">Interrompre la partie</button></section>'}`;
   }
 
   if (p.phase === 'cartes') {
@@ -608,7 +609,8 @@ function vueJoueur() {
     `;
   }
   if (v.phase === 'jeu' && v.jeu) {
-    return `${statut}${ecranJeu(v.jeu, selectionPour(v.jeu))}`;
+    return `${statut}${ecranJeu(v.jeu, selectionPour(v.jeu))}
+      <section class="panneau sortie"><button class="btn secondaire" data-action="quitter-confirme">Quitter la partie</button></section>`;
   }
   if (v.phase === 'cartes' && v.moi && v.moi.role) {
     return `
@@ -618,6 +620,7 @@ function vueJoueur() {
         <h2>Joueurs</h2>
         ${listeJoueurs(v.joueurs)}
       </section>
+      <section class="panneau sortie"><button class="btn secondaire" data-action="quitter-confirme">Quitter la partie</button></section>
     `;
   }
   return `
@@ -636,7 +639,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.6.2';
+const VERSION = '0.6.3';
 
 function render() {
   let html;
@@ -773,6 +776,19 @@ const actions = {
   },
   quitter() {
     quitterJoueur();
+  },
+  'quitter-confirme'() {
+    if (!confirm('Quitter la partie ? Tu pourras la rejoindre à nouveau avec le code.')) return;
+    quitterJoueur();
+  },
+  interrompre() {
+    if (!confirm('Interrompre la partie pour tout le monde ? Chacun revient au salon.')) return;
+    viderMinuteries();
+    taire();
+    H.retourAuSalon(ui.partie);
+    selection = { etapeId: null, ids: [], potion: null };
+    ui.vueBot = null;
+    diffuser();
   },
   'fermer-partie'() {
     if (ui.partie.joueurs.length > 1 && !confirm('Fermer la partie pour tout le monde ?')) return;
