@@ -1,17 +1,17 @@
 // État de la partie tenu par le téléphone de l'hôte.
 // Fonctions pures autant que possible, pour pouvoir les tester sans navigateur.
 
-import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.6.8';
-import { vueJeu } from './moteur.js?v=0.6.8';
+import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.6.9';
+import { vueJeu } from './moteur.js?v=0.6.9';
 
 export const MAX_JOUEURS = 18;
 export const MIN_JOUEURS_CONSEILLE = 6;
 
-export function creerPartie(code, tokenHote, nomHote) {
+export function creerPartie(code, tokenHote, nomHote, pronom = 'il') {
   return {
     code,
     phase: 'salon', // 'salon' puis 'cartes' (la partie elle-même arrivera à l'étape 3)
-    joueurs: [{ token: tokenHote, nom: nomHote, estHote: true, role: null }],
+    joueurs: [{ token: tokenHote, nom: nomHote, pronom: pronom === 'elle' ? 'elle' : 'il', estHote: true, role: null }],
     composition: {},
   };
 }
@@ -21,9 +21,13 @@ function nomNormalise(nom) {
 }
 
 // Un joueur demande à entrer. Renvoie { ok: true } ou { ok: false, raison }.
-export function accueillir(partie, token, nom) {
+export function accueillir(partie, token, nom, pronom) {
+  pronom = pronom === 'elle' ? 'elle' : 'il';
   const existant = partie.joueurs.find((j) => j.token === token);
-  if (existant) return { ok: true, retour: true };
+  if (existant) {
+    if (partie.phase === 'salon') existant.pronom = pronom;
+    return { ok: true, retour: true };
+  }
 
   nom = (nom || '').trim().slice(0, 20);
   if (!nom) return { ok: false, raison: 'Choisis un prénom.' };
@@ -36,7 +40,7 @@ export function accueillir(partie, token, nom) {
   if (partie.joueurs.some((j) => nomNormalise(j.nom) === nomNormalise(nom))) {
     return { ok: false, raison: `Le prénom « ${nom} » est déjà pris.` };
   }
-  partie.joueurs.push({ token, nom, estHote: false, role: null });
+  partie.joueurs.push({ token, nom, pronom, estHote: false, role: null });
   return { ok: true, retour: false };
 }
 

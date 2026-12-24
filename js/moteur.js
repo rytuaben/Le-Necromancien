@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.6.8';
+import { ROLE_PAR_ID } from './roles.js?v=0.6.9';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -356,7 +356,7 @@ export function repondre(partie, token, reponse = {}) {
       apresMorts(partie, [{ token: choix[0], cause: 'emporte' }]);
     } else if (e.type === 'succession') {
       jeu.maire = choix[0];
-      annoncer(partie, `${j(partie, choix[0]).nom} est le nouveau Maire.`);
+      annoncer(partie, `${j(partie, choix[0]).nom} est ${estElle(j(partie, choix[0])) ? 'la nouvelle' : 'le nouveau'} Maire.`);
     }
     suivante(partie);
     return { ok: true };
@@ -418,7 +418,7 @@ function appliquerNuit(partie, e, token, choix) {
     case 'aveugle': {
       const c = j(partie, choix[0]);
       // L'Ermite en folie apparaît sain.
-      const etat = c.etat === 'infecte' ? 'infecté' : 'sain';
+      const etat = motEtat(c, c.etat === 'infecte' ? 'infecte' : 'sain');
       return montrerResultat(partie, e, token, `${c.nom} est ${etat}.`, null, c.etat === 'infecte' ? 'infecte' : 'sain', c.token);
     }
     case 'necromancien':
@@ -469,17 +469,22 @@ function annoncer(partie, texte) {
   partie.jeu.journal.push({ nuit: partie.jeu.nuit, jour: partie.jeu.jour, texte });
 }
 
+// Accords selon le pronom choisi par le joueur (Ben : « il » ou « elle »).
+const estElle = (x) => x && x.pronom === 'elle';
+const fem = (x) => (estElle(x) ? 'e' : '');
+const ilElle = (x, maj = false) => (estElle(x) ? (maj ? 'Elle' : 'elle') : (maj ? 'Il' : 'il'));
 const CAUSES = {
-  empoisonne: 'empoisonné',
-  overdose: "mort d'une overdose",
-  decapite: 'décapité',
-  desintegre: 'désintégré',
-  epuisement: "mort d'épuisement",
+  empoisonne: (x) => `empoisonné${fem(x)}`,
+  overdose: (x) => `mort${fem(x)} d'une overdose`,
+  decapite: (x) => `décapité${fem(x)}`,
+  desintegre: (x) => `désintégré${fem(x)}`,
+  epuisement: (x) => `mort${fem(x)} d'épuisement`,
 };
+const motEtat = (x, etat = x.etat) => (etat === 'infecte' ? `infecté${fem(x)}` : etat === 'folie' ? 'en folie' : `sain${estElle(x) ? 'e' : ''}`);
 
 function revelation(partie, x) {
   x.revele = true;
-  const etat = partie.jeu.reglages.revelerEtatALaMort ? ` (${x.etat === 'infecte' ? 'infecté' : x.etat === 'folie' ? 'en folie' : 'sain'})` : '';
+  const etat = partie.jeu.reglages.revelerEtatALaMort ? ` (${motEtat(x)})` : '';
   return `C'était ${nomRole(x)}${etat}.`;
 }
 
@@ -513,13 +518,14 @@ function preparerMatin(partie) {
   for (const m of ctx.morts) {
     if (m.cause === 'decapite') continue;
     const x = j(partie, m.token);
-    annoncer(partie, `${x.nom} a été ${CAUSES[m.cause] ? '' : 'retrouvé '}${CAUSES[m.cause] || 'mort'}. ${revelation(partie, x)}`.replace('a été mort', 'est mort'));
+    const cause = CAUSES[m.cause] ? CAUSES[m.cause](x) : `retrouvé${fem(x)} mort${fem(x)}`;
+    annoncer(partie, `${x.nom} ${/^mort/.test(cause) ? 'est' : 'a été'} ${cause}. ${revelation(partie, x)}`);
   }
   if (ctx.bruit && ctx.protege && j(partie, ctx.protege)?.vivant) {
-    annoncer(partie, `On a entendu du bruit dans la maison de ${j(partie, ctx.protege).nom}, mais il semble aller bien.`);
+    annoncer(partie, `On a entendu du bruit dans la maison de ${j(partie, ctx.protege).nom}, mais ${ilElle(j(partie, ctx.protege))} semble aller bien.`);
   }
   if (jeu.corbeauCible && j(partie, jeu.corbeauCible)?.vivant) {
-    annoncer(partie, `Le Corbeau s'est posé sur la maison de ${j(partie, jeu.corbeauCible).nom} : un vote de plus contre lui aujourd'hui.`);
+    annoncer(partie, `Le Corbeau s'est posé sur la maison de ${j(partie, jeu.corbeauCible).nom} : un vote de plus contre ${estElle(j(partie, jeu.corbeauCible)) ? 'elle' : 'lui'} aujourd'hui.`);
   }
   apresMorts(partie, ctx.morts);
 }
@@ -542,7 +548,7 @@ function apresMorts(partie, morts) {
     if (jeu.maire === x.token) {
       const cibles = vivants(partie).map((y) => y.token);
       jeu.maire = null;
-      if (cibles.length) urgentes.push({ type: 'succession', acteurs: [x.token], cibles, voix: `${x.nom} était le Maire. Il désigne son successeur.`, consigne: 'Désigne ton successeur au poste de Maire.' });
+      if (cibles.length) urgentes.push({ type: 'succession', acteurs: [x.token], cibles, voix: `${x.nom} était ${estElle(x) ? 'la' : 'le'} Maire. ${ilElle(x, true)} désigne son successeur.`, consigne: 'Désigne ton successeur au poste de Maire.' });
     }
   }
   if (jeu.eclipse) {
@@ -593,7 +599,7 @@ function clotureVote(partie, e) {
   if (e.type === 'election') {
     const elu = tetes.length === 1 ? tetes[0] : tetes[Math.floor(Math.random() * tetes.length)];
     jeu.maire = elu;
-    annoncer(partie, `${j(partie, elu).nom} est élu Maire${tetes.length > 1 ? ' (égalité départagée au hasard)' : ''}.`);
+    annoncer(partie, `${j(partie, elu).nom} est élu${fem(j(partie, elu))} Maire${tetes.length > 1 ? ' (égalité départagée au hasard)' : ''}.`);
     suivante(partie);
     return;
   }
@@ -636,7 +642,7 @@ function executer(partie, servanteUtilisee) {
   } else mourir(partie, x);
   if (servanteUtilisee) {
     const servante = vivantAvecRole(partie, 'servante');
-    annoncer(partie, `${servante.nom} se dévoile : c'était la Servante ! Elle reprend le rôle de ${x.nom}, qui meurt sans révéler sa carte.`);
+    annoncer(partie, `${servante.nom} se dévoile : c'était la Servante ! ${ilElle(servante, true)} reprend le rôle de ${x.nom}, qui meurt sans révéler sa carte.`);
     servante.role = x.role;
     if (x.carte) servante.carte = x.carte; else delete servante.carte;
     x.role = 'servante';
@@ -655,7 +661,7 @@ function executer(partie, servanteUtilisee) {
     const etat = jeu.reglages.revelerEtatALaMort ? x.etat : null;
     const succube = eclipse ? partie.joueurs.find((y) => y.vivant && y.role === 'necromancien') : null;
     jeu.file.unshift({ type: 'revelation', joueur: x.token, carte: carteDe(x), etat, nomRole: nomRole(x), duree: eclipse ? 16000 : 9000, eclipse: !!succube,
-      voix: `${x.nom} est mort. C'était ${nomRole(x)}${etat ? (etat === 'infecte' ? ', infecté.' : etat === 'folie' ? ', en folie.' : ', sain.') : '.'}${succube ? ` ${TEXTE_ECLIPSE}` : ''}` });
+      voix: `${x.nom} est mort${fem(x)}. C'était ${nomRole(x)}${etat ? `, ${motEtat(x, etat)}.` : '.'}${succube ? ` ${TEXTE_ECLIPSE}` : ''}` });
   }
 }
 
