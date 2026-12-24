@@ -288,3 +288,20 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 .annonce-mort.eclipse { animation-delay: 4.4s; font-style: italic; color: #d9b3ff; }
 .oeil svg { opacity: 0; transition: opacity 0.5s ease; }
 .oeil.ouvert svg { opacity: 1; }
+
+/* Comportement de la pupille selon l'état */
+.oeil .pupille { transform-box: fill-box; transform-origin: center; }
+.oeil.entrouvert svg { opacity: 1; }
+.oeil.entrouvert .contour { opacity: 1; }
+.oeil.entrouvert .paupiere.haut { transform: translateY(-13px); }
+.oeil.entrouvert .paupiere.bas { transform: translateY(13px); }
+.oeil.entrouvert .regard { animation: espionne 5s ease-in-out infinite; }
+@keyframes espionne { 0%, 100% { transform: translate(-6px, 0); } 50% { transform: translate(6px, 0); } }
+/* Infecté : la pupille se dilate et se rétracte lentement */
+.oeil.ouvert[data-etat="infecte"] .pupille { animation: dilate 7s ease-in-out infinite; }
+@keyframes dilate { 0%, 100% { transform: scale(1, 1); } 30% { transform: scale(2.6, 1.15); } 55% { transform: scale(0.6, 0.9); } 80% { transform: scale(2, 1.1); } }
+/* Ermite en folie : regard rapide et pupille qui tremble */
+.oeil.ouvert[data-etat="folie"] .regard { animation: affole 2.2s steps(1, end) infinite; }
+.oeil.ouvert[data-etat="folie"] .pupille { animation: tremble 0.12s linear infinite; }
+@keyframes affole { 0% { transform: translate(-15px, 2px); } 14% { transform: translate(13px, -3px); } 27% { transform: translate(-4px, 4px); } 41% { transform: translate(16px, 1px); } 55% { transform: translate(-16px, -2px); } 69% { transform: translate(3px, -4px); } 83% { transform: translate(11px, 3px); } }
+@keyframes tremble { 0% { transform: translate(0.8px, 0); } 25% { transform: translate(-0.8px, 0.6px); } 50% { transform: translate(0.6px, -0.6px); } 75% { transform: translate(-0.6px, -0.4px); } 100% { transform: translate(0.8px, 0); } }
