@@ -1,11 +1,11 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.5.3';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.5.3';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.5.3';
-import * as H from './hote.js?v=0.5.3';
-import * as M from './moteur.js?v=0.5.3';
-import { choixBot } from './bots.js?v=0.5.3';
-import { ecranJeu, jetonEtat } from './jeu-ui.js?v=0.5.3';
-import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.5.3';
+import qrcode from '../vendor/qrcode.mjs?v=0.5.4';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.5.4';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.5.4';
+import * as H from './hote.js?v=0.5.4';
+import * as M from './moteur.js?v=0.5.4';
+import { choixBot } from './bots.js?v=0.5.4';
+import { ecranJeu, jetonEtat } from './jeu-ui.js?v=0.5.4';
+import { dire, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible } from './narrateur.js?v=0.5.4';
 
 const $app = document.getElementById('app');
 
@@ -595,7 +595,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.5.3';
+const VERSION = '0.5.4';
 
 function render() {
   let html;

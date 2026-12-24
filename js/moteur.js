@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.5.3';
+import { ROLE_PAR_ID } from './roles.js?v=0.5.4';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -117,12 +117,14 @@ function commencerNuit(partie) {
   if (jeu.ermite && jeu.ermite.nuitsAgi > 0 && jeu.ermite.nuitsAgi < 2 && j(partie, jeu.ermite.token)?.vivant && j(partie, jeu.ermite.token)?.etat === 'folie') {
     plan.push({ cle: 'ermite' });
   }
-  plan.push({ cle: 'infectes' });
+  // Ben (24/12) : avant chaque réveil des infectés, tout le monde regarde son état sur son
+  // téléphone, tête baissée, puis referme les yeux : un joueur infecté cette nuit le découvre.
+  plan.push({ cle: 'verification' }, { cle: 'infectes' });
   for (const cle of ['tavernier', 'sorciere']) if (compo.has(cle)) plan.push({ cle });
   const savant = compo.has('savant-fou') && jeu.nuit >= 2;
   if (savant) plan.push({ cle: 'savant-fou' });
   // Deuxième réveil si la Sorcière ou le Savant Fou ont pu infecter quelqu'un entre-temps.
-  if (compo.has('sorciere') || savant) plan.push({ cle: 'infectes', encore: true });
+  if (compo.has('sorciere') || savant) plan.push({ cle: 'verification' }, { cle: 'infectes', encore: true });
   if (compo.has('corbeau')) plan.push({ cle: 'corbeau' });
   // Ben (24/12) : l'Aveugle en dernier, pour que sa vision soit forcément vraie au moment du vote.
   if (compo.has('aveugle')) plan.push({ cle: 'aveugle' });
@@ -147,6 +149,17 @@ function etapeDeNuit(partie, cle, options = {}) {
     const infectes = vivants(partie).filter((x) => x.etat === 'infecte' || x.etat === 'folie').map((x) => x.token);
     if (!infectes.length) return pause();
     return { ...base, acteurs: [fan.token], cibles: infectes, nb: 1, consigne: 'Voici les infectés. Choisis celui que tu soignes.', montrerInfectes: true, optionnel: true };
+  }
+  if (cle === 'verification') {
+    return {
+      ...base,
+      role: null,
+      voix: 'Tout le monde ouvre les yeux et regarde son téléphone, sans lever la tête.',
+      voixFin: 'Fermez les yeux.',
+      acteurs: [],
+      duree: 7000,
+      verification: true,
+    };
   }
   if (cle === 'infectes') {
     // Réveil à table : l'app attend pendant qu'ils se découvrent. L'Ermite n'en fait pas partie.
@@ -793,6 +806,9 @@ export function vueJeu(partie, token) {
       carte: e.carte || null,
       jeton: e.jeton || null,
     });
+  }
+  if (e && e.type === 'nuit' && e.verification && moi?.vivant) {
+    vue.etape.verifie = true;
   }
   if (e && e.type === 'nuit' && e.infectes && infecte) {
     vue.etape.ouvreLesYeux = true;
