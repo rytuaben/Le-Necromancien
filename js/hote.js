@@ -1,9 +1,9 @@
 // État de la partie tenu par le téléphone de l'hôte.
 // Fonctions pures autant que possible, pour pouvoir les tester sans navigateur.
 
-import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.7.1';
-import { vueJeu } from './moteur.js?v=0.7.1';
-import { PROFILS, profilValide, profilAuHasard } from './profils.js?v=0.7.1';
+import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.7.2';
+import { vueJeu } from './moteur.js?v=0.7.2';
+import { PROFILS, profilValide, profilAuHasard } from './profils.js?v=0.7.2';
 
 export const MAX_JOUEURS = 18;
 export const MIN_JOUEURS_CONSEILLE = 6;
@@ -48,14 +48,17 @@ export function accueillir(partie, token, nom, pronom, profil) {
 
 // Mode test : complète le salon avec des bots jusqu'à `total` joueurs (les vrais joueurs restent).
 // Les bots joueront automatiquement à partir de l'étape 3.
+const PRENOMS_BOTS = ['Claude', 'Camille', 'Dominique', 'Sacha', 'Alix', 'Morgan', 'Charlie', 'Lou', 'Noa', 'Robin', 'Eden', 'Andrea', 'Maxime', 'Gabriel', 'Jules', 'Louise', 'Léon', 'Margot'];
 export function fixerBots(partie, total) {
   partie.joueurs = partie.joueurs.filter((j) => !j.estBot);
   total = Math.max(0, Math.min(MAX_JOUEURS, Math.floor(Number(total) || 0)));
   let n = 1;
   while (partie.joueurs.length < total) {
-    let nom = `Bot ${n}`;
-    while (partie.joueurs.some((j) => nomNormalise(j.nom) === nomNormalise(nom))) nom = `Bot ${++n}`;
-    partie.joueurs.push({ token: `bot-${n}`, nom, profil: PROFILS[n % PROFILS.length].id, estHote: false, estBot: true, role: null });
+    // Ben : des prénoms plutôt que des numéros (« Bot Claude »).
+    const prenom = () => `Bot ${PRENOMS_BOTS[(n - 1) % PRENOMS_BOTS.length]}${n > PRENOMS_BOTS.length ? ` ${Math.ceil(n / PRENOMS_BOTS.length)}` : ''}`;
+    let nom = prenom();
+    while (partie.joueurs.some((j) => nomNormalise(j.nom) === nomNormalise(nom))) { n++; nom = prenom(); }
+    partie.joueurs.push({ token: `bot-${n}`, nom, pronom: 'il', profil: PROFILS[n % PROFILS.length].id, estHote: false, estBot: true, role: null });
     n++;
   }
 }
