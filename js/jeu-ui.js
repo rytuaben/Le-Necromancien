@@ -1,7 +1,7 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.6.7';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.6.8';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;

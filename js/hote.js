@@ -1,8 +1,8 @@
 // État de la partie tenu par le téléphone de l'hôte.
 // Fonctions pures autant que possible, pour pouvoir les tester sans navigateur.
 
-import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.6.7';
-import { vueJeu } from './moteur.js?v=0.6.7';
+import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.6.8';
+import { vueJeu } from './moteur.js?v=0.6.8';
 
 export const MAX_JOUEURS = 18;
 export const MIN_JOUEURS_CONSEILLE = 6;

@@ -57,7 +57,7 @@ export const ROLES = [
     nomInfecte: 'Succube',
     classe: 'Double face',
     unique: true,
-    pouvoir: "Saine : quand les infectés se réveillent, tu peux entrouvrir les yeux pour les espionner, sans te faire prendre. Infectée, tu deviens Succube : tu te réveilles avec le Nécromancien et tu reprends son rôle s'il meurt. Un soin te tue.",
+    pouvoir: "Saine : quand les infectés se réveillent, tu peux entrouvrir les yeux pour les espionner, sans te faire prendre. Infectée, tu deviens Succube : tu te réveilles avec le Nécromancien et tu reprends son rôle s'il meurt. Comme tout démoniaque, tu es insensible aux soins.",
   },
   {
     id: 'corbeau',
