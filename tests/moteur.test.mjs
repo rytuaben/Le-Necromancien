@@ -180,3 +180,37 @@ test('vote blanc majoritaire : personne n\'est condamné', () => {
   M.avancer(p);
   assert.equal(p.joueurs.filter((x) => x.vivant).length, vivants);
 });
+
+test('égalité entre un joueur et le vote blanc : le Maire tranche, il peut choisir le blanc', () => {
+  const p = partieDeBots(8, 13);
+  const a = rng(9);
+  for (let i = 0; i < 3000 && p.jeu.courant.type !== 'vote'; i++) {
+    const e = p.jeu.courant;
+    if (e.type === 'fin') return;
+    const enAttente = (e.acteurs || []).filter((t) => e.reponses[t] === undefined);
+    if (!enAttente.length) { M.avancer(p); continue; }
+    const r = choixBot(p, enAttente[0], a);
+    if (r === null) { M.avancer(p); continue; }
+    M.repondre(p, enAttente[0], r);
+  }
+  const e = p.jeu.courant;
+  p.jeu.corbeauCible = null;
+  const maire = p.jeu.maire;
+  const autres = e.acteurs.filter((t) => t !== maire);
+  const cible = autres[0];
+  // 2 votes contre la cible, 2 blancs, les autres ne votent pas
+  M.repondre(p, autres[1], { cibles: [cible] });
+  M.repondre(p, autres[2], { cibles: [cible] });
+  M.repondre(p, autres[3], { cibles: [], blanc: true });
+  M.repondre(p, autres[4], { cibles: [], blanc: true });
+  const vivants = p.joueurs.filter((x) => x.vivant).length;
+  M.avancer(p);
+  assert.equal(p.jeu.courant.type, 'depouillement');
+  assert.equal(p.jeu.courant.classement.some((c) => c.blanc), true);
+  M.avancer(p);
+  if (!p.joueurs.find((x) => x.token === maire)?.vivant) return;
+  assert.equal(p.jeu.courant.type, 'departage');
+  assert.equal(p.jeu.courant.blancPossible, true);
+  assert.ok(M.repondre(p, maire, { cibles: [], blanc: true }).ok);
+  assert.equal(p.joueurs.filter((x) => x.vivant).length, vivants);
+});

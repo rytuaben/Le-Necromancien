@@ -1,13 +1,13 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.7.5';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.5';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.5';
-import * as H from './hote.js?v=0.7.5';
-import * as M from './moteur.js?v=0.7.5';
-import { choixBot } from './bots.js?v=0.7.5';
-import { sonMort } from './sons.js?v=0.7.5';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.5';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.5';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.7.5';
+import qrcode from '../vendor/qrcode.mjs?v=0.7.6';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.6';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.6';
+import * as H from './hote.js?v=0.7.6';
+import * as M from './moteur.js?v=0.7.6';
+import { choixBot } from './bots.js?v=0.7.6';
+import { sonMort } from './sons.js?v=0.7.6';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.6';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.6';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.7.6';
 
 const $app = document.getElementById('app');
 
@@ -266,6 +266,8 @@ function piloter() {
     let duree = c.duree;
     if (c.type === 'nuit' && !c.factice && c.acteurs.length) duree = c.verification ? 30000 : 120000; // filet pour agir (30 s pour vérifier son état)
     if (duree) pilote.minuteries.push(setTimeout(() => avancerEtape(id), duree));
+    // Annonce placée au bon moment dans l'étape (ex. le rôle du condamné quand sa carte se retourne).
+    if (c.voixPlus) pilote.minuteries.push(setTimeout(() => { if (ui.partie?.jeu?.courant?.id === id) dire(c.voixPlus.texte); }, c.voixPlus.delai));
     planifierBots(c);
   })();
 }
@@ -456,7 +458,7 @@ function placesAutourDeLaTable(joueurs, moi, { hote = false } = {}) {
   const table = tableRonde(n, 0, (i) => {
     const mobile = i !== 0 && (hote || i === moi);
     return `
-    <div class="siege ${i === moi ? 'moi' : ''} ${mobile ? 'mobile' : ''}" ${mobile ? `data-glisser="${i}"` : ''}>
+    <div class="siege ${i === moi ? 'moi' : ''} ${mobile ? 'mobile' : ''}" data-cle="${esc(joueurs[i].nom)}" ${mobile ? `data-glisser="${i}"` : ''}>
       ${avatar(joueurs[i].nom, joueurs[i].profil)}
       <span class="nom-place">${esc(joueurs[i].nom)}</span>
       ${i === 0 ? '<span class="etiquette">hôte</span>' : i === moi ? '<span class="etiquette">toi</span>' : ''}
@@ -668,7 +670,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.7.5';
+const VERSION = '0.7.6';
 
 function render() {
   let html;
@@ -680,9 +682,41 @@ function render() {
   const modele = document.createElement('template');
   modele.innerHTML = `${html}<p class="version">version ${VERSION}</p>`;
   majDOM($app, modele.content);
+  animerPlaces();
   figerAnimations();
   ambiance();
   glasSiJeMeurs();
+}
+
+// Ben : quand l'ordre des places change, les cartes glissent jusqu'à leur nouvelle place
+// au lieu de sauter d'un coup (positions relatives à la table, pour ignorer le défilement).
+let placesConnues = new Map();
+let placesAvant = null;
+function positionsPlaces(racine) {
+  const m = new Map();
+  for (const table of (racine.matches?.('.table-ronde') ? [racine] : racine.querySelectorAll('.table-ronde'))) {
+    const t = table.getBoundingClientRect();
+    for (const el of table.querySelectorAll('[data-cle]')) {
+      const r = el.getBoundingClientRect();
+      m.set(el.dataset.cle, { x: r.left - t.left, y: r.top - t.top });
+    }
+  }
+  return m;
+}
+function animerPlaces() {
+  const maintenant = positionsPlaces($app);
+  const avant = placesAvant || placesConnues;
+  placesAvant = null;
+  for (const el of $app.querySelectorAll('.table-ronde [data-cle]')) {
+    const a = avant.get(el.dataset.cle);
+    const b = maintenant.get(el.dataset.cle);
+    if (!a || !b) continue;
+    const dx = a.x - b.x;
+    const dy = a.y - b.y;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.3, .7, .3, 1.05)' });
+  }
+  placesConnues = maintenant;
 }
 
 const sources = new WeakMap();
@@ -726,6 +760,14 @@ function glasSiJeMeurs() {
     moi = v?.moi; etape = v?.etape;
   }
   if (!moi) return;
+  // Condamné au vote : le glas sonne quand sa carte se retourne, à la fin de l'animation du vote.
+  if (etape?.type === 'depouillement' && etape.depouillement?.mort?.joueur === moi.id) {
+    if (!mortSonnee && etape.debut) {
+      mortSonnee = true;
+      setTimeout(sonMort, 10300);
+    }
+    return;
+  }
   if (moi.vivant) { mortSonnee = false; return; }
   if (mortSonnee) return;
   mortSonnee = true;
@@ -745,7 +787,11 @@ const OEIL_SVG = `
     <g class="regard">
       <circle class="iris" r="19"/>
       <circle r="19" fill="none" stroke="#000" stroke-width="3"/>
-      <g class="parallaxe"><path class="pupille" d="M0 -13 L4 0 L0 13 L-4 0Z" fill="#000"/></g>
+      <g class="parallaxe">
+        <path class="pupille ronde" d="M0 -11 C4 -11 5.5 -6 5.5 0 C5.5 6 4 11 0 11 C-4 11 -5.5 6 -5.5 0 C-5.5 -6 -4 -11 0 -11Z" fill="#000"/>
+        <path class="pupille losange" d="M0 -13 L4 0 L0 13 L-4 0Z" fill="#000"/>
+        <path class="pupille losange-doux" d="M0 -12.5 Q3.2 -6 4.6 0 Q3.2 6 0 12.5 Q-3.2 6 -4.6 0 Q-3.2 -6 0 -12.5Z" fill="#000"/>
+      </g>
     </g>
     <path class="paupiere haut" d="M-62 -37 H62 V1 H-62Z"/>
     <path class="paupiere bas" d="M-62 -1 H62 V37 H-62Z"/>
@@ -1001,7 +1047,7 @@ const actions = {
       $app.querySelectorAll('[data-action="valider"], [data-action="rien"]').forEach((b) => { b.disabled = true; });
       setTimeout(() => envoyerAction(reponse), 1900);
     }
-    else if (selection.blanc && vue?.etape?.type === 'vote') envoyerAction({ cibles: [], blanc: true });
+    else if (selection.blanc && ['vote', 'departage'].includes(vue?.etape?.type)) envoyerAction({ cibles: [], blanc: true });
     else envoyerAction({ cibles: selection.ids });
   },
   rien() {
@@ -1117,8 +1163,10 @@ function finGlisse() {
   if (!glisse) return;
   const { index, cible, table } = glisse;
   glisse = null;
-  // La carte déplacée a gardé sa position du glisser : on redessine toute la table au propre.
-  sources.delete(table);
+  // Les cartes partent de là où elles sont (la carte lâchée : là où le doigt l'a laissée)…
+  placesAvant = positionsPlaces(table);
+  // …et la table est redessinée au propre (la carte déplacée gardait sa position du glisser).
+  for (let el = table; el && el !== $app; el = el.parentElement) sources.delete(el);
   if (cible === null || cible === index) return render();
   if (ui.ecran === 'hote') {
     const j = ui.partie.joueurs[index];

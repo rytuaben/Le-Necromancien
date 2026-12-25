@@ -1,8 +1,8 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.7.5';
-import { avatar } from './profils.js?v=0.7.5';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.7.6';
+import { avatar } from './profils.js?v=0.7.6';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -92,7 +92,7 @@ function maCarte(vue) {
 // Emplacement de l'œil animé (l'œil lui-même vit hors du rendu pour que ses animations ne redémarrent pas).
 // Blanc de l'œil : jaune pour le détenteur du pouvoir du Nécromancien (Succube comprise), teinté pour les infectés.
 let teinteOeil = 'sain';
-const placeOeil = (mode, etat) => `<div class="place-oeil" data-oeil="${mode}" data-etat="${etat || 'sain'}" data-blanc="${etat === 'mort' ? 'mort' : teinteOeil}"></div>`;
+const placeOeil = (mode, etat) => `<div class="place-oeil" data-oeil="${mode}" data-etat="${etat || 'sain'}" data-blanc="${etat === 'mort' ? `mort-${teinteOeil === 'sain' ? 'sain' : 'infecte'}` : teinteOeil}"></div>`;
 
 // La carte (Tavernier) ou le jeton (Aveugle) du joueur choisi quitte sa place, glisse au centre
 // de la table en grandissant, puis se retourne.
@@ -197,6 +197,15 @@ function ecranNuitCorps(vue, etape, selection) {
   if (etape.observateur && etape.texte) {
     return `<section class="panneau centre"><p class="grand">${esc(etape.texte)}</p></section>`;
   }
+  // Ben : un mort ne doit pas lire « Ferme les yeux » ; il garde le message des morts.
+  if (vue.moi && !vue.moi.vivant) {
+    return `
+    <section class="ecran-nuit">
+      <p class="lune">☾</p>
+      <p class="grand">Tu es mort.</p>
+      <p class="note">Tu peux suivre la partie, mais plus parler ni voter.</p>
+    </section>`;
+  }
   return `
     <section class="ecran-nuit">
       <p class="lune">☾</p>
@@ -254,50 +263,79 @@ function listeVillage(vue, { rolesBots = null } = {}) {
     </ul>`;
 }
 
-// Dépouillement (Ben, 25/12) : le 3e, puis le 2e, puis le 1er avec « voté par ».
-// Pour le 1er, les cartes des votants foncent sur la sienne, la frappent, puis s'alignent dessous.
+// Résultat du vote (Ben, 25/12) : le 1er en haut ; on révèle de bas en haut (3e, 2e, puis 1er).
+// Pour le 1er, les cartes des votants (et celle du Corbeau) foncent sur la sienne, la frappent, puis
+// s'alignent dessous. S'il est condamné, les autres glissent vers le bas et disparaissent, ses votants
+// descendent, sa carte grandit puis se retourne et son état apparaît. Aucun vote n'est anonyme.
 const DEBUT_RANG = [4.2, 2.2, 0.3]; // 1er, 2e, 3e (secondes)
+const T_FIN = 8.6; // les autres s'effacent
+const T_RETOURNE = 9.8; // la carte du condamné se retourne
+const accordEtat = (etat, elle) => (etat === 'infecte' ? `infecté${elle ? 'e' : ''}` : etat === 'folie' ? 'en folie' : `sain${elle ? 'e' : ''}`);
 function ecranDepouillement(vue, etape) {
   const d = etape.depouillement;
-  const rangs = d.classement.map((c, r) => ({ ...c, r })).reverse(); // affichés du 3e au 1er
+  if (!etape.debut) {
+    return '<section class="panneau centre depouillement"><h2>Le résultat du vote</h2><p class="note">Dépouillement…</p></section>';
+  }
+  const moi = vue.moi?.id;
+  const mort = d.mort && d.classement[0] && d.mort.joueur === d.classement[0].joueur ? d.mort : null;
   const titres = ['Le plus de votes', 'Deuxième', 'Troisième'];
-  const blocs = rangs.map((c) => {
-    const j = vue.joueurs[c.joueur];
-    const debutRang = DEBUT_RANG[c.r] ?? 0;
-    const premier = c.r === 0;
-    const parLigne = 5;
-    const votants = c.votants.map((id, i) => {
-      const v = vue.joueurs[id];
+  const parLigne = 5;
+  const blocs = d.classement.map((c, r) => {
+    const j = c.blanc ? { nom: 'Vote blanc' } : vue.joueurs[c.joueur];
+    const debutRang = DEBUT_RANG[r] ?? 0;
+    const premier = r === 0;
+    // Le Corbeau vote comme une carte anonyme à son image.
+    const entrees = [...c.votants.map((id) => ({ id })), ...(c.corbeau ? [{ corbeau: true }] : [])];
+    const votants = entrees.map((v, i) => {
       const ligne = Math.floor(i / parLigne);
-      const dansLigne = Math.min(parLigne, c.votants.length - ligne * parLigne);
+      const dansLigne = Math.min(parLigne, entrees.length - ligne * parLigne);
       const col = i % parLigne;
       const x = (col - (dansLigne - 1) / 2) * 60;
       const y = ligne * 64;
       // Point d'impact : le centre de la carte votée, au-dessus de la rangée.
-      const hx = -x;
-      const hy = -(y + 122);
-      const sx = (col - (dansLigne - 1) / 2) * 70 + (i % 2 ? 60 : -60);
-      const sy = 150 + ligne * 30;
-      const style = `left:calc(50% + ${x}px - 22px);top:${y}px;--hx:${hx}px;--hy:${hy}px;--sx:${sx}px;--sy:${sy}px;--d:${(premier ? debutRang + 0.8 + i * 0.12 : debutRang + 0.5 + i * 0.08).toFixed(2)}s`;
-      return `<div class="votant ${premier ? 'charge' : ''}" style="${style}">${avatar(v.nom, v.profil)}<span>${esc(v.nom)}</span></div>`;
+      const style = `left:calc(50% + ${x}px - 22px);top:${y}px;--hx:${-x}px;--hy:${-(y + 122)}px;--sx:${(col - (dansLigne - 1) / 2) * 70 + (i % 2 ? 60 : -60)}px;--sy:${150 + ligne * 30}px;--d:${(premier ? debutRang + 0.8 + i * 0.12 : debutRang + 0.5 + i * 0.08).toFixed(2)}s`;
+      const visuel = v.corbeau
+        ? `<img class="carte-corbeau" src="${imageRole('corbeau')}" alt=""><span>Corbeau</span>`
+        : `${avatar(vue.joueurs[v.id].nom, vue.joueurs[v.id].profil)}<span>${v.id === moi ? 'toi' : esc(vue.joueurs[v.id].nom)}</span>`;
+      return `<div class="votant ${premier ? 'charge' : ''}" style="${style}">${visuel}</div>`;
     }).join('');
-    const lignes = Math.max(1, Math.ceil(c.votants.length / parLigne));
-    const coup = premier && c.votants.length ? `--coup:${(debutRang + 0.8 + 0.55).toFixed(2)}s` : '';
+    const lignes = Math.max(1, Math.ceil(entrees.length / parLigne));
+    const coup = premier && entrees.length ? `--coup:${(debutRang + 0.8 + 0.55).toFixed(2)}s;` : '';
+    const carte = premier && mort
+      ? `<div class="carte-vote"><div class="retournement">
+          <div class="face verso-avatar">${avatar(j.nom, j.profil)}</div>
+          <img class="face recto" src="${imageRole(mort.carte)}" alt="" draggable="false">
+        </div>${mort.jetonEtat ? `<div class="jeton-vote"><div class="retournement"><div class="face dos-jeton">?</div><img class="face recto" src="${jeton(mort.jetonEtat)}" alt=""></div></div>` : ''}</div>`
+      : c.blanc ? '<div class="carte-blanche">Vote<br>blanc</div>' : avatar(j.nom, j.profil);
     return `
-      <div class="rang ${premier ? 'premier' : ''}" style="--d:${debutRang}s">
-        <p class="titre-rang">${titres[c.r]} · ${c.total} vote${c.total > 1 ? 's' : ''}</p>
-        <div class="vote-cible ${coup ? 'frappee' : ''}" style="${coup}">${avatar(j.nom, j.profil)}<span>${esc(j.nom)}</span></div>
-        <p class="vote-par">voté par</p>
-        <div class="votants" style="height:${c.votants.length ? lignes * 64 : 0}px">${votants}</div>
-        ${c.corbeau ? '<p class="note">+ 1 vote du Corbeau</p>' : ''}
-        ${!c.votants.length && !c.corbeau ? '<p class="note">personne</p>' : ''}
+      <div class="rang ${premier ? 'premier' : 'part'} ${premier && mort ? 'condamne' : ''}" style="--d:${debutRang}s;--fin:${T_FIN}s">
+        <p class="titre-rang">${titres[r]} · ${c.total} vote${c.total > 1 ? 's' : ''}</p>
+        <div class="vote-cible ${coup ? 'frappee' : ''}" style="${coup}">${carte}${c.blanc ? '' : `<span class="nom-vote">${c.joueur === moi ? 'Toi' : esc(j.nom)}</span>`}</div>
+        <p class="vote-par">${entrees.length ? 'voté par' : 'voté par personne'}</p>
+        <div class="votants" style="height:${entrees.length ? lignes * 64 : 0}px">${votants}</div>
       </div>`;
   }).join('');
+  // Les votes qui ne sont pas déjà affichés ci-dessus : au-delà du 3e, et les votes blancs.
+  const affiches = new Set(d.classement.map((c) => (c.blanc ? 'blanc' : c.joueur)));
+  const groupes = new Map();
+  for (const v of d.votes || []) {
+    if (affiches.has(v.cible === null ? 'blanc' : v.cible)) continue;
+    const cle = v.cible === null ? 'blanc' : v.cible;
+    if (!groupes.has(cle)) groupes.set(cle, []);
+    groupes.get(cle).push(v.votant);
+  }
+  const nomDe = (id) => (id === moi ? 'toi' : esc(vue.joueurs[id].nom));
+  const lignesAutres = [...groupes].map(([cle, ids]) => `<li class="${cle === moi ? 'contre-moi' : ''}"><strong>${cle === 'blanc' ? 'Vote blanc' : cle === moi ? 'Contre toi' : esc(vue.joueurs[cle].nom)}</strong> : ${ids.map(nomDe).join(', ')}</li>`).join('');
+  const tAutres = mort ? 12.2 : 6.6;
+  const jm = mort ? vue.joueurs[mort.joueur] : null;
   return `
-    <section class="panneau centre depouillement" data-anim="depouillement-${etape.id}">
+    <section class="panneau centre depouillement ${mort ? 'avec-mort' : ''}" data-anim="depouillement-${etape.id}">
       <h2>Le résultat du vote</h2>
       ${blocs}
-      ${d.blancs ? `<p class="${d.blancGagne ? 'grand' : 'note'} rang" style="--d:6.5s">${d.blancs} vote${d.blancs > 1 ? 's' : ''} blanc${d.blancs > 1 ? 's' : ''}${d.blancGagne ? ' : le vote blanc l’emporte, personne n’est condamné.' : ''}</p>` : ''}
+      ${mort ? `<p class="annonce-vote" style="--d:${T_RETOURNE + 1.5}s">C'était <strong>${esc(mort.nomRole)}</strong>${mort.etat ? `, <strong>${accordEtat(mort.etat, jm?.pronom === 'elle')}</strong>` : ''}.</p>` : ''}
+      ${mort?.eclipse ? `<p class="annonce-vote eclipse" style="--d:${T_RETOURNE + 3}s">Une mystérieuse éclipse plonge le village dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien a transmis tous ses pouvoirs à sa Succube. La partie continue.</p>` : ''}
+      ${d.blancGagne ? `<p class="grand annonce-vote" style="--d:6.4s">Le vote blanc l’emporte : personne n’est condamné.</p>` : ''}
+      ${lignesAutres ? `<div class="autres-votes" style="--d:${tAutres}s"><p class="titre-rang">Autres votes</p><ul>${lignesAutres}</ul></div>` : ''}
     </section>`;
 }
 
@@ -386,8 +424,8 @@ function ecranJour(vue, etape, selection, debut) {
         <section class="panneau">
           <h2>${titres[etape.type]}</h2>
           <p class="consigne">${esc(etape.consigne)}</p>
-          ${listeCibles(vue, etape.cibles, selection, 1)}
-          <button class="btn" data-action="valider" ${selection.ids.length === 1 ? '' : 'disabled'}>Valider</button>
+          ${listeCibles(vue, etape.cibles, selection, 1, null, null, null, etape.blancPossible ? `<button class="vote-blanc ${selection.blanc ? 'choisi' : ''}" data-action="vote-blanc">Vote<br>blanc</button>` : '')}
+          <button class="btn" data-action="valider" ${selection.ids.length === 1 || selection.blanc ? '' : 'disabled'}>Valider</button>
         </section>`;
     }
     return `<section class="panneau centre"><h2>${titres[etape.type]}</h2><p>En attente d'un choix…</p></section>`;
@@ -401,9 +439,26 @@ function ecranFin(vue) {
     <section class="panneau centre fin ${village ? 'village' : 'necro'}">
       <img class="resultat-img" src="${imageRole(village ? 'villageois' : 'necromancien')}" alt="">
       <h2>${village ? 'Le village a gagné !' : 'Le Nécromancien a gagné !'}</h2>
-      <p>${village ? 'Le Nécromancien est mort et sa lignée est éteinte.' : 'Tous les survivants sont infectés.'}</p>
+      <p>${village ? esc(vue.etape.commentNecro || 'Le Nécromancien est mort et sa lignée est éteinte.') : 'Tous les survivants sont infectés.'}</p>
     </section>
-    <section class="panneau"><h2>Les rôles</h2>${listeVillage(vue)}</section>`;
+    <section class="panneau recap">
+      <h2>Qui était qui</h2>
+      <div class="recap-grille">
+        ${vue.joueurs.map((j) => {
+          const etat = j.etatRevele;
+          const jet = etat ? (j.carteRevelee === 'ermite' ? (etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (etat === 'infecte' ? 'etat-infecte' : 'etat-sain')) : null;
+          return `
+          <div class="recap-joueur ${j.vivant ? '' : 'mort'}" style="--i:${j.id}">
+            <div class="recap-carte">
+              <img src="${imageRole(j.carteRevelee || 'villageois')}" alt="">
+              ${jet ? `<img class="recap-jeton" src="${jeton(jet)}" alt="">` : ''}
+            </div>
+            <span class="recap-nom">${esc(j.nom)}</span>
+            <span class="recap-role">${esc(j.roleRevele || '')}${j.vivant ? '' : ' · mort'}</span>
+          </div>`;
+        }).join('')}
+      </div>
+    </section>`;
 }
 
 // Écran complet d'un joueur pendant la partie.
@@ -414,7 +469,7 @@ export function ecranJeu(vue, selection, { debut, hote = '', rolesBots = null } 
   const deNuit = ['nuit', 'resultat'].includes(e.type) || (e.type === 'voix' && e.id && vue.jour < vue.nuit);
   const titre = deNuit ? `Nuit ${vue.nuit}` : `Jour ${vue.jour}`;
   const corps = deNuit ? ecranNuit(vue, e, selection) : (e.type === 'voix' ? '' : ecranJour(vue, e, selection, debut));
-  const mort = vue.moi && !vue.moi.vivant ? '<p class="bandeau">Tu es mort : tu peux suivre la partie, mais plus parler ni voter.</p>' : '';
+  const mort = vue.moi && !vue.moi.vivant && !deNuit ? '<p class="bandeau">Tu es mort : tu peux suivre la partie, mais plus parler ni voter.</p>' : '';
   return `
     <header class="entete-jeu ${deNuit ? 'nuit' : 'jour'}">
       <span>${titre}</span>
