@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.9.9';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.9.9';
-import { avatar } from './profils.js?v=0.9.9';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.10.0';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.10.0';
+import { avatar } from './profils.js?v=0.10.0';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -100,6 +100,12 @@ let teinteOeil = 'sain';
 // Tranche des jetons quand ils se retournent : six faces latérales autour de l'hexagone, pour une
 // épaisseur proche de celle d'une pièce de 2 € (2,2 mm pour 25,75 mm, soit 8,5 %).
 const EPAISSEUR = [0, 60, 120, 180, 240, 300].map((a) => `<i class="cote" style="--a:${a}deg;--l:${(0.62 + 0.18 * Math.cos((a + 90) * Math.PI / 180)).toFixed(2)}"></i>`).join('');
+// Jeton d'état en 3D (épais, verso au dos). Sans nom : posé face cachée. « retourne » : il se
+// retourne à l'apparition (délai --d) ; sinon il est déjà posé face visible.
+function jeton3D(nom, classe = '', { retourne = true, delai = 0.3 } = {}) {
+  const etat = !nom ? 'cache' : retourne ? 'se-retourne' : 'visible';
+  return `<span class="jeton3d ${etat} ${classe}" style="--d:${delai}s"><span class="retournement"><img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">${EPAISSEUR}${nom ? `<img class="face recto" src="${jeton(nom)}" alt="" draggable="false">` : ''}</span></span>`;
+}
 // Jeton de potion (rectangle debout) : quatre côtés ; le verso montre la potion consommée.
 const TRANCHE_POTION = ['g', 'd', 'h', 'b'].map((c) => `<i class="cote-potion ${c}"></i>`).join('');
 const placeOeil = (mode, etat) => `<div class="place-oeil" data-oeil="${mode}" data-etat="${etat || 'sain'}" data-blanc="${etat === 'mort' ? `mort-${teinteOeil === 'sain' ? 'sain' : 'infecte'}` : teinteOeil}"></div>`;
@@ -161,7 +167,7 @@ function monEtat(vue, etape) {
   const necro = m.role === 'necromancien';
   const texte = necro ? 'Tu détiens le pouvoir du Nécromancien' : m.etat === 'infecte' ? 'Tu es infecté' : m.etat === 'folie' ? 'Tu es en folie' : 'Tu es sain';
   const img = necro ? 'necromancien' : jetonEtat(m.role, m.etat);
-  return `<div class="mon-etat ${m.etat}" data-anim="etat-${etape.id}"><img src="${jeton(img)}" alt=""><span>${texte}</span></div>`;
+  return `<div class="mon-etat ${m.etat}" data-anim="etat-${etape.id}">${jeton3D(img, 'jeton-etat', { delai: 0.2 })}<span>${texte}</span></div>`;
 }
 
 function ecranNuitCorps(vue, etape, selection) {
@@ -205,7 +211,7 @@ function ecranNuitCorps(vue, etape, selection) {
   if (etape.ouvreLesYeux) {
     return `
       <section class="panneau centre nuit-infectes">
-        <img class="resultat-img jeton" src="${jeton('etat-infecte')}" alt="">
+        <div data-anim="infectes-${etape.id}">${jeton3D('etat-infecte', 'jeton-grand', { delai: 0.4 })}</div>
         ${vue.moi?.role === 'necromancien'
           ? `<p class="grand">Les infectés ouvrent les yeux.</p>
         <p>À toi de voir : ouvre les yeux pour les découvrir, ou garde-les fermés pour cacher ton identité. Tu sais déjà qui est infecté : ils sont en vert quand tu choisis ta cible.</p>`
@@ -277,8 +283,8 @@ export function listeVillage(vue, { rolesBots = null } = {}) {
     const etat = j.etatRevele;
     const jet = etat ? (j.carteRevelee === 'ermite' ? (etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (etat === 'infecte' ? 'etat-infecte' : 'etat-sain')) : null;
     const visuel = j.carteRevelee
-      ? `<span class="visuel-place"><img src="${imageRole(j.carteRevelee)}" alt="" draggable="false">${jet ? `<img class="jeton-place" src="${jeton(jet)}" alt="" draggable="false">` : ''}</span>`
-      : avatar(j.nom, j.profil);
+      ? `<span class="visuel-place"><img src="${imageRole(j.carteRevelee)}" alt="" draggable="false">${jet ? jeton3D(jet, 'jeton-place', { retourne: false }) : ''}</span>`
+      : `<span class="visuel-place">${avatar(j.nom, j.profil)}${jeton3D(null, 'jeton-place')}</span>`;
     const role = j.roleRevele ? `${j.roleRevele}${etat ? ` · ${etat === 'infecte' ? 'infecté' : etat === 'folie' ? 'folie' : 'sain'}` : ''}` : (rolesBots?.[j.id] || '');
     return `<div class="siege village-place ${j.vivant ? '' : 'mort'}">${visuel}<span class="nom-place">${esc(j.nom)}</span>${j.estMaire ? '<span class="etiquette">maire</span>' : ''}${id === moi ? '<span class="etiquette">toi</span>' : ''}${role ? `<span class="role-place ${j.roleRevele ? '' : 'bot'}">${esc(role)}</span>` : ''}</div>`;
   });
@@ -577,7 +583,7 @@ function ecranFin(vue) {
           <div class="recap-joueur ${j.vivant ? '' : 'mort'}" style="--i:${j.id}">
             <div class="recap-carte">
               <img src="${imageRole(j.carteRevelee || 'villageois')}" alt="">
-              ${jet ? `<img class="recap-jeton" src="${jeton(jet)}" alt="">` : ''}
+              ${jet ? jeton3D(jet, 'recap-jeton', { delai: (j.id * 0.12 + 0.9).toFixed(2) }) : ''}
             </div>
             <span class="recap-nom">${esc(j.nom)}</span>
             <span class="recap-role">${esc(j.roleRevele || '')}${j.vivant ? '' : ' · mort'}</span>

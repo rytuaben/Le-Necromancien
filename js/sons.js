@@ -12,13 +12,30 @@ function contexte() {
   return ctx;
 }
 
-// Les navigateurs n'autorisent le son qu'après un geste : on prépare le contexte au premier toucher.
-window.addEventListener('pointerdown', () => contexte(), { once: true, capture: true });
-
-// Glas : une cloche grave qui résonne, quand ta carte de mort est révélée.
-export function sonMort() {
+// Les navigateurs n'autorisent le son qu'après un geste. Sur téléphone, le contexte peut aussi se
+// remettre en pause (écran verrouillé, appli en arrière-plan) : on le réveille à chaque toucher, en
+// jouant un son muet, ce qui est la seule façon fiable de le débloquer sur iPhone.
+// Sur iPhone, le mode silencieux coupe le WebAudio : on demande un son « lecture » (iOS 17+).
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* non pris en charge */ }
+function debloquer() {
   const c = contexte();
   if (!c) return;
+  try {
+    const b = c.createBuffer(1, 1, 22050);
+    const src = c.createBufferSource();
+    src.buffer = b;
+    src.connect(c.destination);
+    src.start(0);
+  } catch { /* rien */ }
+}
+for (const evt of ['pointerdown', 'touchend', 'click', 'keydown']) window.addEventListener(evt, debloquer, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx?.state === 'suspended') ctx.resume().catch(() => {}); });
+
+// Glas : une cloche grave qui résonne, quand ta carte de mort est révélée.
+export async function sonMort() {
+  const c = contexte();
+  if (!c) return;
+  if (c.state !== 'running') { try { await c.resume(); } catch { /* bloqué */ } }
   const t = c.currentTime + 0.05;
   const sortie = c.createGain();
   sortie.gain.setValueAtTime(0.0001, t);
