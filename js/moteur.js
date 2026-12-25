@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.8.7';
+import { ROLE_PAR_ID } from './roles.js?v=0.8.8';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -115,7 +115,8 @@ function commencerNuit(partie) {
   // Ordre revu après le test de Ben (24/12) : les infectés se réveillent juste après le Nécromancien,
   // pour que les rôles infectés qui agissent ensuite sachent avec qui ils sont. L'Aveugle passe
   // après le Nécromancien : la première nuit, il ne peut plus le trouver à coup sûr.
-  for (const cle of ['garde', 'necromancien']) if (compo.has(cle)) plan.push({ cle });
+  // Ben (25/12) : le Tavernier passe au début de la nuit, juste après le Garde et avant le Nécromancien.
+  for (const cle of ['garde', 'tavernier', 'necromancien']) if (compo.has(cle)) plan.push({ cle });
   // L'Ermite en folie depuis une nuit précédente agit juste après le Nécromancien.
   if (jeu.ermite && jeu.ermite.nuitsAgi > 0 && jeu.ermite.nuitsAgi < 2 && j(partie, jeu.ermite.token)?.vivant && j(partie, jeu.ermite.token)?.etat === 'folie') {
     plan.push({ cle: 'ermite' });
@@ -123,7 +124,6 @@ function commencerNuit(partie) {
   // Ben (24/12) : avant chaque réveil des infectés, tout le monde regarde son état sur son
   // téléphone, tête baissée, puis referme les yeux : un joueur infecté cette nuit le découvre.
   plan.push({ cle: 'verification' }, { cle: 'infectes' });
-  if (compo.has('tavernier')) plan.push({ cle: 'tavernier' });
   // Ben (25/12) : le Savant Fou ne doit pas savoir qui est infecté ; plus de réveil des infectés
   // entre la Sorcière et lui. Un seul second réveil, après le dernier rôle qui peut infecter, et
   // seulement si un rôle qui agit (pas une simple information) passe encore ensuite : le Corbeau.
