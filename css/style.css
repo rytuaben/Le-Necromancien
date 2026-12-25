@@ -696,3 +696,15 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 .voyage.jeton .retournement { animation: retourne-souple 1s cubic-bezier(.25, .8, .3, 1.15) 1.45s both, vacille 9s ease-in-out 2.45s infinite; }
 .revelation.sans-anim .jeton-mort.revele .retournement, .depouillement.sans-anim .jeton-vote .retournement, .tranche.sans-anim .jeton-vote .retournement,
 .decouverte.sans-anim .jeton-decouvert .retournement, .decouverte.sans-anim .voyage.jeton .retournement { animation: vacille 9s ease-in-out infinite; transform: rotateY(180deg); }
+/* Le village en cercle (panneau du jour) */
+.village-place .visuel-place { position: relative; display: block; width: 100%; }
+.village-place .visuel-place > img:first-child { width: 100%; aspect-ratio: 1; border-radius: 12%; display: block; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.village-place .jeton-place { position: absolute; right: -14%; bottom: -14%; width: 52% !important; aspect-ratio: 1; rotate: 7deg; }
+.village-place.mort .visuel-place > img:first-child, .village-place.mort .avatar { filter: grayscale(1) brightness(.8); }
+.village-place .role-place { font-size: clamp(8px, 2.6cqw, 11px); line-height: 1.1; color: var(--doux); text-align: center; max-width: 170%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.village-place .role-place.bot { color: #8fb8e0; }
+/* Fin de partie : cartes inclinables, jetons posés de travers */
+.recap-joueur:nth-child(3n+1) .recap-jeton { rotate: 8deg; }
+.recap-joueur:nth-child(3n+2) .recap-jeton { rotate: -6deg; }
+.recap-joueur:nth-child(3n) .recap-jeton { rotate: 3deg; }
+.village-place.mort .jeton-place { filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)) !important; }
