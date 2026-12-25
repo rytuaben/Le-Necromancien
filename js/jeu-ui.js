@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.10.3';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.10.3';
-import { avatar } from './profils.js?v=0.10.3';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.10.4';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.10.4';
+import { avatar } from './profils.js?v=0.10.4';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -67,7 +67,7 @@ function maCarte(vue) {
   if (!m) return '';
   let jetonEtat = m.etat === 'infecte' ? 'etat-infecte' : 'etat-sain';
   if (m.role === 'ermite') jetonEtat = m.etat === 'folie' ? 'ermite-folie' : 'ermite-sain';
-  const jetons = m.vivant ? [jetonEtat] : [m.etat === 'infecte' ? 'mort-infecte' : 'mort-sain', jetonEtat];
+  const jetons = m.vivant ? [jetonEtat] : [m.etat === 'infecte' ? 'mort-infecte' : m.etat === 'folie' ? 'mort-folie' : 'mort-sain', jetonEtat];
   if (m.role === 'garde') jetons.push(m.etat === 'sain' ? 'defense-sain' : 'defense-infecte');
   if (m.role === 'necromancien') jetons.push('necromancien');
   // Le Garde qui s'est protégé lui-même n'a pas besoin d'un second bouclier (Ben, 25/12).
@@ -281,7 +281,7 @@ export function listeVillage(vue, { rolesBots = null } = {}) {
   return tableRonde(vue.joueurs.length, moi, (id) => {
     const j = vue.joueurs[id];
     const etat = j.etatRevele;
-    const jet = !etat ? null : !j.vivant ? (etat === 'infecte' ? 'mort-infecte' : 'mort-sain') : j.carteRevelee === 'ermite' ? (etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (etat === 'infecte' ? 'etat-infecte' : 'etat-sain');
+    const jet = !etat ? null : !j.vivant ? (etat === 'infecte' ? 'mort-infecte' : etat === 'folie' ? 'mort-folie' : 'mort-sain') : j.carteRevelee === 'ermite' ? (etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (etat === 'infecte' ? 'etat-infecte' : 'etat-sain');
     const visuel = j.carteRevelee
       ? `<span class="visuel-place"><img src="${imageRole(j.carteRevelee)}" alt="" draggable="false">${jet ? jeton3D(jet, 'jeton-place', { delai: 0.4 }) : ''}</span>`
       : `<span class="visuel-place">${avatar(j.nom, j.profil)}${jeton3D(null, 'jeton-place')}</span>`;
@@ -578,7 +578,7 @@ function ecranFin(vue) {
       <div class="recap-grille">
         ${vue.joueurs.map((j) => {
           const etat = j.etatRevele;
-          const jet = !etat ? null : !j.vivant ? (etat === 'infecte' ? 'mort-infecte' : 'mort-sain') : j.carteRevelee === 'ermite' ? (etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (etat === 'infecte' ? 'etat-infecte' : 'etat-sain');
+          const jet = !etat ? null : !j.vivant ? (etat === 'infecte' ? 'mort-infecte' : etat === 'folie' ? 'mort-folie' : 'mort-sain') : j.carteRevelee === 'ermite' ? (etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (etat === 'infecte' ? 'etat-infecte' : 'etat-sain');
           return `
           <div class="recap-joueur ${j.vivant ? '' : 'mort'}" style="--i:${j.id}">
             <div class="recap-carte">
