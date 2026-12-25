@@ -1,13 +1,13 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.8.0';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.8.0';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.8.0';
-import * as H from './hote.js?v=0.8.0';
-import * as M from './moteur.js?v=0.8.0';
-import { choixBot } from './bots.js?v=0.8.0';
-import { sonMort } from './sons.js?v=0.8.0';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.8.0';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.8.0';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.8.0';
+import qrcode from '../vendor/qrcode.mjs?v=0.8.1';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.8.1';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.8.1';
+import * as H from './hote.js?v=0.8.1';
+import * as M from './moteur.js?v=0.8.1';
+import { choixBot } from './bots.js?v=0.8.1';
+import { sonMort } from './sons.js?v=0.8.1';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.8.1';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.8.1';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.8.1';
 
 const $app = document.getElementById('app');
 
@@ -291,7 +291,7 @@ function barreHote() {
   const e = jeu?.courant;
   if (!e) return '';
   const boutons = [];
-  if (e.type === 'matin' || e.type === 'revelation' || e.type === 'depouillement') boutons.push('<button class="btn" data-action="continuer">Continuer</button>');
+  if (e.type === 'matin' || e.type === 'revelation' || e.type === 'depouillement' || e.type === 'maire') boutons.push('<button class="btn" data-action="continuer">Continuer</button>');
   if (e.type === 'debat') boutons.push('<button class="btn" data-action="continuer">Passer au vote</button>');
   if (e.type === 'vote' || e.type === 'election') boutons.push('<button class="btn secondaire" data-action="continuer">Clore le vote</button>');
   if (e.type === 'fin') boutons.push('<button class="btn" data-action="retour-salon">Revenir au salon</button>');
@@ -670,7 +670,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.8.0';
+const VERSION = '0.8.1';
 
 function render() {
   let html;
@@ -813,6 +813,34 @@ let transitionAmbiance = 0;
 let finTransition = null;
 let finRendort = null;
 let introJouee = null;
+// Ben (25/12) : au lever du jour, un œil neutre (qui ne dévoile aucun rôle) s'ouvre puis s'efface
+// pour laisser la place à l'écran ; à la tombée de la nuit, l'inverse : il apparaît ouvert et se ferme.
+let $passage = null;
+let minuteriesPassage = [];
+function oeilDePassage(mode) {
+  if (!$passage) {
+    $passage = document.createElement('div');
+    $passage.className = 'oeil passage neutre';
+    $passage.dataset.etat = 'sain';
+    $passage.dataset.blanc = 'sain';
+    $passage.innerHTML = OEIL_SVG;
+    document.body.appendChild($passage);
+  }
+  minuteriesPassage.forEach(clearTimeout);
+  const plus = (ms, f) => minuteriesPassage.push(setTimeout(f, ms));
+  $passage.className = 'oeil passage neutre';
+  void $passage.offsetWidth;
+  if (mode === 'jour') {
+    $passage.classList.add('visible', 'ouvert');
+    plus(3700, () => $passage.classList.remove('visible'));
+    plus(4600, () => $passage.classList.remove('ouvert'));
+  } else {
+    $passage.classList.add('visible', 'ouvert', 'fixe');
+    plus(1300, () => { $passage.classList.remove('ouvert', 'fixe'); $passage.classList.add('rendort'); });
+    plus(3300, () => $passage.classList.remove('visible'));
+    plus(4200, () => $passage.classList.remove('rendort'));
+  }
+}
 function ambiance() {
   const entete = $app.querySelector('.entete-jeu');
   const mode = entete ? (entete.classList.contains('nuit') ? 'nuit' : 'jour') : '';
@@ -827,13 +855,15 @@ function ambiance() {
       transitionAmbiance = Date.now();
       clearTimeout(finTransition);
       finTransition = setTimeout(() => document.body.classList.remove('lever', 'coucher'), 5000);
+      oeilDePassage(mode);
     }
   }
   const ecoule = (Date.now() - transitionAmbiance) / 1000;
-  if (ecoule < 5) {
+  if (ecoule < 8) {
+    // L'écran apparaît une fois que l'œil de passage s'est effacé.
     [...$app.children].forEach((el, i) => {
       el.classList.add('entree');
-      el.style.animationDelay = `${(0.9 + i * 0.35 - ecoule).toFixed(2)}s`;
+      el.style.animationDelay = `${(4.2 + i * 0.35 - ecoule).toFixed(2)}s`;
     });
   }
   const place = $app.querySelector('.place-oeil');

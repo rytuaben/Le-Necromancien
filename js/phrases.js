@@ -35,11 +35,16 @@ export const PHRASES = [
   ['30', 'Mais personne n’a été décapité.'],
   ['31', 'Le village élit son Maire. Votez sur votre téléphone.'],
   ['32', 'Le village débat. Votez sur votre téléphone, vous pouvez changer d’avis jusqu’à la fin du temps.'],
-  ['33', 'Égalité ! Le Maire départage.'],
-  ['34', 'Avant que sa carte soit révélée…'],
+  ['33', 'Égalité ! Le Maire doit trancher.'],
+  ['34', 'Avant que sa carte soit retournée, la Servante peut se dévoiler pour prendre sa place.'],
   ['35', 'Une mystérieuse éclipse vous plonge subitement dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien transmet tous ses pouvoirs à sa Succube avant de rendre son dernier soupir. La partie continue.'],
-  ['36', 'Le Nécromancien est mort. Le village a gagné !'],
+  ['36', 'Le village a gagné !'],
   ['37', 'Tout le village est infecté. Le Nécromancien a gagné !'],
+  ['38', 'Le Nécromancien et sa Succube se rendorment.'],
+  ['39', 'Voici le résultat du vote.'],
+  ['40', 'Le Maire a tranché.'],
+  ['41', 'Il emporte quelqu’un avec lui dans la tombe.'],
+  ['42', 'Elle emporte quelqu’un avec elle dans la tombe.'],
 ];
 
 // Comparaison tolérante (apostrophes, ponctuation, majuscules).
