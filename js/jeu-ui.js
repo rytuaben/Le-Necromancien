@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.9.6';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.9.6';
-import { avatar } from './profils.js?v=0.9.6';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.9.7';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.9.7';
+import { avatar } from './profils.js?v=0.9.7';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -100,6 +100,8 @@ let teinteOeil = 'sain';
 // Tranche des jetons quand ils se retournent : six faces latérales autour de l'hexagone, pour une
 // épaisseur proche de celle d'une pièce de 2 € (2,2 mm pour 25,75 mm, soit 8,5 %).
 const EPAISSEUR = [0, 60, 120, 180, 240, 300].map((a) => `<i class="cote" style="--a:${a}deg;--l:${(0.62 + 0.18 * Math.cos((a + 90) * Math.PI / 180)).toFixed(2)}"></i>`).join('');
+// Jeton de potion (rectangle debout) : quatre côtés ; le verso montre la potion consommée.
+const TRANCHE_POTION = ['g', 'd', 'h', 'b'].map((c) => `<i class="cote-potion ${c}"></i>`).join('');
 const placeOeil = (mode, etat) => `<div class="place-oeil" data-oeil="${mode}" data-etat="${etat || 'sain'}" data-blanc="${etat === 'mort' ? `mort-${teinteOeil === 'sain' ? 'sain' : 'infecte'}` : teinteOeil}"></div>`;
 
 // La carte (Tavernier) ou le jeton (Aveugle) du joueur choisi quitte sa place, glisse au centre
@@ -242,7 +244,7 @@ function ecranSorciere(vue, etape, selection) {
     const usee = vue.potions && !vue.potions[p];
     return `<button class="potion ${potion === p ? 'choisie' : ''} ${interdite ? 'barree' : ''}" data-action="potion" data-potion="${p}" ${dispo ? '' : 'disabled'}>
       <span class="potion-jeton ${usee ? 'usee' : ''}">
-        <span class="bascule"><img class="vide" src="${jeton(`potion-${p}-vide`)}" alt=""><img class="plein" src="${jeton(`potion-${p}`)}" alt=""></span>
+        <span class="bascule"><span class="avant"><img class="vide" src="${jeton(`potion-${p}-vide`)}" alt=""><img class="plein" src="${jeton(`potion-${p}`)}" alt=""></span>${TRANCHE_POTION}<span class="arriere"><img src="${jeton(`potion-${p}-usee`)}" alt=""></span></span>
         <img class="couchee" src="${jeton(`potion-${p}-usee`)}" alt="">
         <i class="bulle"></i><i class="bulle"></i><i class="bulle"></i><i class="bulle"></i><i class="bulle"></i><i class="bulle"></i>
       </span><span>${texte}</span></button>`;
