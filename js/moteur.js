@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.8.9';
+import { ROLE_PAR_ID } from './roles.js?v=0.9.0';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -869,6 +869,11 @@ function suivante(partie) {
     jeu.courant = nouvelleEtape(jeu, { type: 'debat', acteurs: [], duree: jeu.reglages.minuteurDebat * 1000, voix: 'Le village débat.' });
     return;
   }
+  // Ben (25/12) : pendant le choix de la Servante, le résumé du vote reste à l'écran.
+  if (item.type === 'servante' && precedente?.type === 'depouillement') {
+    const { votes, classement, blancs, blancGagne } = precedente;
+    item.podium = { votes, classement, blancs, blancGagne };
+  }
   if (item.type === 'emporte' || item.type === 'succession' || item.type === 'departage' || item.type === 'servante') {
     // Un joueur mort entre-temps ne peut plus être visé.
     const cibles = item.type === 'servante' ? [] : item.cibles.filter((t) => j(partie, t)?.vivant || item.type === 'departage');
@@ -922,6 +927,7 @@ export function vueJeu(partie, token) {
   const mortsCaches = new Set(pendantLaNuit ? (jeu.ctx?.morts || []).map((m) => m.token) : []);
   // Le condamné reste « vivant » à l'écran tant que sa carte n'est pas retournée.
   if (e && e.type === 'depouillement' && e.mort) mortsCaches.add(e.mort.joueur);
+  const dep = e && (e.type === 'depouillement' ? e : e.type === 'servante' ? e.podium : null);
   if (e && e.type === 'revelation' && e.egalite) mortsCaches.add(e.joueur);
   const vivantVu = (x) => x.vivant || mortsCaches.has(x.token);
   const vue = {
@@ -967,8 +973,8 @@ export function vueJeu(partie, token) {
       egaliteHasard: !!e.egaliteHasard,
       egalite: e.type === 'departage' ? (e.cibles || []).map((t) => partie.joueurs.findIndex((x) => x.token === t)) : null,
       compte: e.compte || null,
-      depouillement: e.type === 'depouillement' ? {
-        votes: (e.votes || []).map((v) => ({ votant: partie.joueurs.findIndex((x) => x.token === v.votant), cible: v.cible ? partie.joueurs.findIndex((x) => x.token === v.cible) : null })),
+      depouillement: dep ? {
+        votes: (dep.votes || []).map((v) => ({ votant: partie.joueurs.findIndex((x) => x.token === v.votant), cible: v.cible ? partie.joueurs.findIndex((x) => x.token === v.cible) : null })),
         mort: e.mort ? {
           joueur: partie.joueurs.findIndex((x) => x.token === e.mort.joueur),
           carte: e.mort.carte,
@@ -977,9 +983,9 @@ export function vueJeu(partie, token) {
           eclipse: !!e.mort.eclipse,
           jetonEtat: e.mort.etat ? (e.mort.carte === 'ermite' ? (e.mort.etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (e.mort.etat === 'infecte' ? 'etat-infecte' : 'etat-sain')) : null,
         } : null,
-        blancs: e.blancs,
-        blancGagne: !!e.blancGagne,
-        classement: e.classement.map((c) => ({
+        blancs: dep.blancs,
+        blancGagne: !!dep.blancGagne,
+        classement: dep.classement.map((c) => ({
           blanc: !!c.blanc,
           joueur: c.blanc ? null : partie.joueurs.findIndex((x) => x.token === c.token),
           corbeau: c.corbeau,
