@@ -729,3 +729,4 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 .village-place.mort .jeton3d img { filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)) !important; }
 
 .jeton-vote { width: 50%; left: 66%; }
+.mon-etat .jeton3d img { animation: none; width: 100%; height: 100%; }
