@@ -7,12 +7,13 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.9.2';
+import { ROLE_PAR_ID } from './roles.js?v=0.9.3';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
   revelerEtatALaMort: true, // Ben (test du 24/12) : on apprend par défaut si le mort était infecté
   minuteurDebat: 180, // secondes
+  succube: 'normal', // essai d'équilibrage : normal | nuit | soignable | revelee
 };
 
 // ------------------------------------------------------------------ Outils
@@ -291,7 +292,8 @@ function soigner(partie, token) {
   if (!x || !x.vivant || x.etat === 'sain') return false;
   if (proteger(partie, token, 'soin')) return false;
   // Ben (test du 24/12) : les démoniaques (Nécromancien, Succube) sont insensibles aux soins.
-  if (estDemoniaque(x)) return false;
+  // Variante « soignable » : tant qu'elle n'a pas hérité, un soin rend la Succube saine (Fille de joie).
+  if (estDemoniaque(x) && !((partie.jeu.reglages?.succube || '').includes('soignable') && x.role === 'fille-de-joie')) return false;
   // Règle 8 : l'Ermite reste en folie jusqu'à sa mort, aucun soin ne le guérit.
   if (x.etat === 'folie') return false;
   x.etat = 'sain';
@@ -304,8 +306,12 @@ function mourir(partie, x, cause = null, par = null) {
   if (x.role === 'necromancien') {
     // Pour l'écran de fin : comment le (dernier) Nécromancien est mort.
     partie.jeu.mortNecro = { token: x.token, cause, par };
-    const succube = partie.joueurs.find((y) => y.vivant && y.role === 'fille-de-joie' && y.etat === 'infecte');
+    const regle = partie.jeu.reglages?.succube || 'normal';
+    const parLeVillage = cause === 'vote' || cause === 'emporte';
+    const succube = (regle.includes('nuit') && parLeVillage) ? null
+      : partie.joueurs.find((y) => y.vivant && y.role === 'fille-de-joie' && y.etat === 'infecte');
     if (succube) {
+      if (regle.includes('revelee')) succube.revele = true;
       succube.role = 'necromancien';
       succube.carte = 'fille-de-joie';
       partie.jeu.eclipse = true;

@@ -1,13 +1,13 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.9.2';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.9.2';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.9.2';
-import * as H from './hote.js?v=0.9.2';
-import * as M from './moteur.js?v=0.9.2';
-import { choixBot } from './bots.js?v=0.9.2';
-import { sonMort } from './sons.js?v=0.9.2';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.9.2';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.9.2';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.9.2';
+import qrcode from '../vendor/qrcode.mjs?v=0.9.3';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.9.3';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.9.3';
+import * as H from './hote.js?v=0.9.3';
+import * as M from './moteur.js?v=0.9.3';
+import { choixBot } from './bots.js?v=0.9.3';
+import { sonMort } from './sons.js?v=0.9.3';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.9.3';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.9.3';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.9.3';
 
 const $app = document.getElementById('app');
 
@@ -286,12 +286,25 @@ function choixVoix() {
         </div>`;
 }
 
+const minuterieContinuer = { id: null };
 function barreHote() {
   const jeu = ui.partie?.jeu;
   const e = jeu?.courant;
   if (!e) return '';
   const boutons = [];
-  if (e.type === 'matin' || e.type === 'revelation' || e.type === 'depouillement' || e.type === 'maire') boutons.push('<button class="btn" data-action="continuer">Continuer</button>');
+  if (e.type === 'matin') boutons.push('<button class="btn" data-action="continuer">Continuer</button>');
+  // Ben (25/12) : un clic trop tôt sur « Continuer » coupait l'animation du podium pour tout le monde.
+  // Sur les écrans animés, le bouton n'apparaît qu'une fois l'animation terminée.
+  if (e.type === 'revelation' || e.type === 'depouillement' || e.type === 'maire') {
+    const finAnim = e.type === 'depouillement' ? (M.debutPremier(e.classement?.length || 1) + (e.mort ? 9 : 4)) * 1000
+      : e.type === 'maire' ? 3000 : (e.egalite ? 7500 : 5000);
+    const reste = e.debut ? finAnim - (Date.now() - e.debut) : finAnim;
+    if (e.debut && reste <= 0) boutons.push('<button class="btn" data-action="continuer">Continuer</button>');
+    else if (e.debut && minuterieContinuer.id !== e.id) {
+      minuterieContinuer.id = e.id;
+      setTimeout(() => { if (ui.partie?.jeu?.courant?.id === e.id) render(); }, reste + 50);
+    }
+  }
   if (e.type === 'debat') boutons.push('<button class="btn" data-action="continuer">Passer au vote</button>');
   if (e.type === 'vote' || e.type === 'election') boutons.push('<button class="btn secondaire" data-action="continuer">Clore le vote</button>');
   if (e.type === 'fin') boutons.push('<button class="btn" data-action="retour-salon">Revenir au salon</button>');
@@ -675,7 +688,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.9.2';
+const VERSION = '0.9.3';
 
 function render() {
   let html;
@@ -849,17 +862,28 @@ function oeilDePassage(mode) {
     }
     return;
   }
-  $passage.className = 'oeil passage neutre';
-  void $passage.offsetWidth;
+  // Aspect du joueur (rôle et état), comme son œil de la nuit.
+  const moi = vueCourante()?.moi;
+  const etat = moi?.etat || 'sain';
+  const blanc = moi?.role === 'necromancien' ? 'necro' : etat;
+  $passage.dataset.etat = etat;
+  $passage.dataset.blanc = blanc;
   if (mode === 'jour') {
+    // Lever : l'œil du joueur s'ouvre, prend vite l'aspect neutre, puis s'efface.
+    $passage.className = 'oeil passage';
+    void $passage.offsetWidth;
     $passage.classList.add('visible', 'ouvert');
+    plus(2000, () => $passage.classList.add('neutre'));
     plus(3700, () => $passage.classList.remove('visible'));
     plus(4600, () => $passage.classList.remove('ouvert'));
   } else {
-    $passage.classList.add('visible', 'ouvert', 'fixe');
-    plus(1300, () => { $passage.classList.remove('ouvert', 'fixe'); $passage.classList.add('rendort'); });
-    plus(3300, () => $passage.classList.remove('visible'));
-    plus(4200, () => $passage.classList.remove('rendort'));
+    // Coucher : l'œil neutre est déjà ouvert, prend vite l'aspect du joueur en se fermant.
+    $passage.className = 'oeil passage neutre fixe ouvert';
+    void $passage.offsetWidth;
+    $passage.classList.add('visible');
+    plus(1300, () => { $passage.classList.remove('neutre'); $passage.classList.add('rendort'); $passage.classList.remove('ouvert', 'fixe'); });
+    plus(3400, () => $passage.classList.remove('visible'));
+    plus(4300, () => $passage.classList.remove('rendort'));
   }
 }
 function ambiance() {
