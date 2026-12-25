@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.10.3';
+import { ROLE_PAR_ID } from './roles.js?v=0.10.4';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -987,7 +987,7 @@ export function vueJeu(partie, token) {
           nomRole: e.mort.nomRole,
           etat: e.mort.etat,
           eclipse: !!e.mort.eclipse,
-          jetonEtat: e.mort.etat ? (e.mort.etat === 'infecte' ? 'mort-infecte' : 'mort-sain') : null,
+          jetonEtat: e.mort.etat ? (e.mort.etat === 'infecte' ? 'mort-infecte' : e.mort.etat === 'folie' ? 'mort-folie' : 'mort-sain') : null,
         } : null,
         blancs: dep.blancs,
         blancGagne: !!dep.blancGagne,
@@ -1010,7 +1010,7 @@ export function vueJeu(partie, token) {
         nomRole: e.nomRole,
         etat: e.etat,
         eclipse: !!e.eclipse,
-        jetonEtat: e.etat ? (e.etat === 'infecte' ? 'mort-infecte' : 'mort-sain') : null,
+        jetonEtat: e.etat ? (e.etat === 'infecte' ? 'mort-infecte' : e.etat === 'folie' ? 'mort-folie' : 'mort-sain') : null,
       } : null,
     } : null,
     journal: jeu.journal.slice(-30),
