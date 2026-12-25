@@ -1,13 +1,13 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.7.9';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.9';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.9';
-import * as H from './hote.js?v=0.7.9';
-import * as M from './moteur.js?v=0.7.9';
-import { choixBot } from './bots.js?v=0.7.9';
-import { sonMort } from './sons.js?v=0.7.9';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.9';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.9';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.7.9';
+import qrcode from '../vendor/qrcode.mjs?v=0.8.0';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.8.0';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.8.0';
+import * as H from './hote.js?v=0.8.0';
+import * as M from './moteur.js?v=0.8.0';
+import { choixBot } from './bots.js?v=0.8.0';
+import { sonMort } from './sons.js?v=0.8.0';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.8.0';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.8.0';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.8.0';
 
 const $app = document.getElementById('app');
 
@@ -670,7 +670,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.7.9';
+const VERSION = '0.8.0';
 
 function render() {
   let html;
@@ -812,6 +812,7 @@ let $oeil = null;
 let transitionAmbiance = 0;
 let finTransition = null;
 let finRendort = null;
+let introJouee = null;
 function ambiance() {
   const entete = $app.querySelector('.entete-jeu');
   const mode = entete ? (entete.classList.contains('nuit') ? 'nuit' : 'jour') : '';
@@ -846,6 +847,24 @@ function ambiance() {
   const r = place.getBoundingClientRect();
   $oeil.style.top = `${r.top + window.scrollY}px`;
   $oeil.classList.add('visible');
+  // Ouverture de la partie : œil neutre, puis celui du personnage ; il regarde à droite, à gauche,
+  // cligne deux fois et se ferme tranquillement.
+  if (place.dataset.oeil === 'intro') {
+    const id = ui.ecran === 'hote' ? ui.partie?.jeu?.courant?.id : ui.vue?.jeu?.etape?.id;
+    if (introJouee !== id) {
+      introJouee = id;
+      $oeil.dataset.etat = place.dataset.etat;
+      $oeil.dataset.blanc = place.dataset.blanc;
+      $oeil.classList.remove('rendort', 'entrouvert', 'mort');
+      $oeil.classList.add('visible', 'ouvert', 'neutre', 'intro');
+      setTimeout(() => $oeil.classList.remove('neutre'), 1800);
+      setTimeout(() => { $oeil.classList.remove('ouvert', 'intro'); $oeil.classList.add('rendort'); }, 6600);
+      setTimeout(() => $oeil.classList.remove('rendort'), 9000);
+    }
+    const r2 = place.getBoundingClientRect();
+    $oeil.style.top = `${r2.top + window.scrollY}px`;
+    return;
+  }
   const etaitOuvert = $oeil.classList.contains('ouvert');
   const ouvert = place.dataset.oeil === 'ouvert';
   if (etaitOuvert && !ouvert && place.dataset.oeil === 'ferme') {

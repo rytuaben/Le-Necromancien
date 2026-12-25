@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.7.9';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.7.9';
-import { avatar } from './profils.js?v=0.7.9';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.8.0';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.8.0';
+import { avatar } from './profils.js?v=0.8.0';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -115,6 +115,15 @@ function decouverteSurLaTable(vue, etape) {
       ${avatar(vue.joueurs[i].nom, vue.joueurs[i].profil)}
       <span class="nom-place">${esc(vue.joueurs[i].nom)}</span>
     </div>`, voyage);
+}
+
+function ecranIntroOeil(vue, etape) {
+  teinteOeil = vue.moi?.role === 'necromancien' ? 'necro' : vue.moi?.etat || 'sain';
+  return `${placeOeil('intro', vue.moi?.etat)}
+    <section class="ecran-nuit">
+      <p class="grand">Voici ton œil.</p>
+      <p class="note">Il prend les traits de ton personnage. Quand il se ferme, ferme les yeux toi aussi.</p>
+    </section>`;
 }
 
 function ecranNuit(vue, etape, selection) {
@@ -532,9 +541,9 @@ export function ecranJeu(vue, selection, { debut, hote = '', rolesBots = null } 
   const e = vue.etape;
   if (!e) return '<section class="panneau centre"><p>Préparation…</p></section>';
   if (e.type === 'fin') return `${hote}${ecranFin(vue)}`;
-  const deNuit = ['nuit', 'resultat'].includes(e.type) || (e.type === 'voix' && e.id && vue.jour < vue.nuit);
+  const deNuit = ['nuit', 'resultat', 'intro-oeil'].includes(e.type) || (e.type === 'voix' && e.id && vue.jour < vue.nuit);
   const titre = deNuit ? `Nuit ${vue.nuit}` : `Jour ${vue.jour}`;
-  const corps = deNuit ? ecranNuit(vue, e, selection) : (e.type === 'voix' ? '' : ecranJour(vue, e, selection, debut));
+  const corps = e.type === 'intro-oeil' ? ecranIntroOeil(vue, e) : deNuit ? ecranNuit(vue, e, selection) : (e.type === 'voix' ? '' : ecranJour(vue, e, selection, debut));
   const mort = vue.moi && !vue.moi.vivant && !deNuit ? '<p class="bandeau">Tu es mort : tu peux suivre la partie, mais plus parler ni voter.</p>' : '';
   return `
     <header class="entete-jeu ${deNuit ? 'nuit' : 'jour'}">
