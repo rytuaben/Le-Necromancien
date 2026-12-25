@@ -101,16 +101,56 @@ const PRIORITE = [
   'savant-fou', 'ermite', 'corbeau', 'fanatique', 'servante',
 ];
 
-// Composition proposée pour `n` joueurs : environ un Simple Villageois pour cinq joueurs,
-// les autres places prises par les rôles spéciaux, dans l'ordre de priorité.
-export function compositionProposee(n) {
+// Profils de composition (Ben, 25/12) : chaque profil range les rôles spéciaux par ordre d'ajout.
+export const PROFILS_COMPO = [
+  { id: 'equilibre', nom: 'Équilibré', description: 'Un peu de tout : enquête, potions, protections.', ordre: PRIORITE, villageoisPar: 5 },
+  { id: 'debutant', nom: 'Découverte', description: 'Peu de rôles, faciles à comprendre. Idéal pour une première partie.',
+    ordre: ['necromancien', 'tavernier', 'aveugle', 'garde', 'sorciere', 'corbeau'], villageoisPar: 3 },
+  { id: 'enquete', nom: 'Enquête', description: "Beaucoup d'informations pour le village : le Nécromancien doit bien se cacher.",
+    ordre: ['necromancien', 'tavernier', 'aveugle', 'corbeau', 'garde', 'sorciere', 'servante', 'fille-de-joie', 'fanatique'], villageoisPar: 4 },
+  { id: 'chaos', nom: 'Chaos', description: "Plein de rôles à double face : les états changent sans arrêt, personne n'est sûr de rien.",
+    ordre: ['necromancien', 'sorciere', 'savant-fou', 'fanatique', 'ermite', 'fille-de-joie', 'servante', 'tavernier', 'corbeau', 'aveugle', 'garde'], villageoisPar: 8 },
+];
+
+// Composition proposée pour `n` joueurs selon un profil : un Simple Villageois pour `villageoisPar` joueurs,
+// les autres places prises par les rôles spéciaux du profil, dans l'ordre.
+export function compositionProposee(n, profil = 'equilibre') {
+  const pr = PROFILS_COMPO.find((x) => x.id === profil) || PROFILS_COMPO[0];
   const compo = {};
   if (n <= 0) return compo;
-  const villageois = Math.floor(n / 5);
-  const speciaux = Math.min(PRIORITE.length, n - villageois);
-  for (let i = 0; i < speciaux; i++) compo[PRIORITE[i]] = 1;
+  const villageois = Math.floor(n / pr.villageoisPar);
+  const speciaux = Math.min(pr.ordre.length, n - villageois);
+  for (let i = 0; i < speciaux; i++) compo[pr.ordre[i]] = 1;
   const reste = n - speciaux;
   if (reste > 0) compo.villageois = reste;
+  return compo;
+}
+
+// Composition au hasard, mais jouable (Ben, 25/12) : toujours un Nécromancien et au moins un rôle
+// d'enquête ; pas trop de rôles qui infectent dans une petite partie ; différente de la précédente.
+export function compositionAleatoire(n, precedente = null, aleatoire = Math.random) {
+  const signature = (c) => Object.entries(c).filter(([, v]) => v).sort().map(([k, v]) => k + v).join(',');
+  const avant = precedente ? signature(precedente) : '';
+  let compo = {};
+  for (let essai = 0; essai < 40; essai++) {
+    compo = { necromancien: 1 };
+    const maxVillageois = Math.floor(n / 4);
+    const villageois = Math.floor(aleatoire() * (maxVillageois + 1));
+    let places = n - 1 - villageois;
+    const prendre = (id) => { if (places > 0 && !compo[id]) { compo[id] = 1; places -= 1; } };
+    prendre(aleatoire() < 0.5 ? 'tavernier' : 'aveugle');
+    const pool = PRIORITE.filter((id) => !compo[id] && !(n < 7 && id === 'fille-de-joie'));
+    for (let i = pool.length - 1; i > 0; i--) { const k = Math.floor(aleatoire() * (i + 1)); [pool[i], pool[k]] = [pool[k], pool[i]]; }
+    for (const id of pool) {
+      if (places <= 0) break;
+      const infecteurs = ['sorciere', 'savant-fou'].filter((r) => compo[r]).length;
+      if (n < 9 && infecteurs >= 1 && (id === 'sorciere' || id === 'savant-fou')) continue;
+      prendre(id);
+    }
+    const total = totalComposition(compo);
+    if (total < n) compo.villageois = n - total;
+    if (signature(compo) !== avant) break;
+  }
   return compo;
 }
 
