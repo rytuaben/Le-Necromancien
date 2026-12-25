@@ -530,10 +530,11 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 .depouillement.sans-anim .rang.condamne .carte-vote .recto { filter: grayscale(1) brightness(.8); }
 
 /* Pupilles (Ben, 25/12) : rondes pour les sains, losange pour le Nécromancien et la Succube, losange adouci pour les infectés */
-.oeil .pupille.losange, .oeil .pupille.losange-doux { display: none; }
-.oeil[data-blanc="necro"] .pupille.ronde, .oeil[data-blanc="infecte"] .pupille.ronde { display: none; }
-.oeil[data-blanc="necro"] .pupille.losange { display: inline; }
-.oeil[data-blanc="infecte"] .pupille.losange-doux { display: inline; }
+.oeil .pupille { transition: opacity .9s ease; }
+.oeil .pupille.losange, .oeil .pupille.losange-doux { opacity: 0; }
+.oeil[data-blanc="necro"] .pupille.ronde, .oeil[data-blanc="infecte"] .pupille.ronde { opacity: 0; }
+.oeil[data-blanc="necro"] .pupille.losange { opacity: 1; }
+.oeil[data-blanc="infecte"] .pupille.losange-doux { opacity: 1; }
 /* Œil des morts : à peine différent selon l'état à la mort */
 .oeil[data-blanc="mort-infecte"] .blanc { fill: #dfe2c6; }
 .oeil[data-blanc="mort-sain"] .blanc { fill: #e6dccf; }
@@ -580,3 +581,16 @@ button.carte-egalite { cursor: pointer; }
 .tranche.sans-anim .retournement { animation: none !important; transform: rotateY(180deg); }
 .tranche.sans-anim .recto { animation: none !important; filter: grayscale(1) brightness(.8); }
 .tranche.sans-anim .jeton-vote, .tranche.sans-anim .annonce-vote { animation: none; opacity: 1; }
+
+/* Ouverture de la partie : œil neutre (iris brun, pupille ronde) qui prend les traits du personnage */
+.oeil.neutre[data-etat] .iris { fill: #6b4423; }
+.oeil.neutre[data-blanc] .blanc { fill: #ffd9b4; }
+.oeil.neutre[data-blanc] .pupille { opacity: 0; }
+.oeil.neutre[data-blanc] .pupille.ronde { opacity: 1; }
+.oeil.intro .iris, .oeil.intro .blanc { transition: fill 1.2s ease; }
+.oeil.intro .regard, .oeil.intro .parallaxe { animation: regard-intro 2.4s ease-in-out 3s both !important; }
+@keyframes regard-intro { 0% { transform: none; } 25% { transform: translateX(9px); } 45% { transform: translateX(9px); } 70% { transform: translateX(-9px); } 88% { transform: translateX(-9px); } 100% { transform: none; } }
+.oeil.intro .clignement.haut { animation: deux-clins-haut 1s ease-in-out 5.5s both !important; }
+.oeil.intro .clignement.bas { animation: deux-clins-bas 1s ease-in-out 5.5s both !important; }
+@keyframes deux-clins-haut { 0%, 40%, 100% { transform: translateY(-36px); } 20%, 60% { transform: translateY(0); } 80% { transform: translateY(-36px); } }
+@keyframes deux-clins-bas { 0%, 40%, 100% { transform: translateY(36px); } 20%, 60% { transform: translateY(0); } 80% { transform: translateY(36px); } }

@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.7.9';
+import { ROLE_PAR_ID } from './roles.js?v=0.8.0';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -107,6 +107,9 @@ function commencerNuit(partie) {
   jeu.corbeauCible = null;
   const compo = new Set(partie.joueurs.map((x) => x.roleInitial));
   const plan = [];
+  // Ben (25/12) : au tout début, l'œil apparaît sur chaque écran, prend les traits du personnage,
+  // regarde à droite et à gauche, cligne deux fois et se ferme, avant que le village s'endorme.
+  if (jeu.nuit === 1) plan.push({ type: 'intro-oeil', acteurs: [], duree: 9500 });
   plan.push({ type: 'voix', texte: 'Le village s’endort.', duree: 4000 });
   if (jeu.fanatiquesEnAttente.length) plan.push({ cle: 'fanatique' });
   // Ordre revu après le test de Ben (24/12) : les infectés se réveillent juste après le Nécromancien,
