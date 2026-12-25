@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.10.0';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.10.0';
-import { avatar } from './profils.js?v=0.10.0';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.10.1';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.10.1';
+import { avatar } from './profils.js?v=0.10.1';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -67,7 +67,7 @@ function maCarte(vue) {
   if (!m) return '';
   let jetonEtat = m.etat === 'infecte' ? 'etat-infecte' : 'etat-sain';
   if (m.role === 'ermite') jetonEtat = m.etat === 'folie' ? 'ermite-folie' : 'ermite-sain';
-  const jetons = m.vivant ? [jetonEtat] : ['mort', jetonEtat];
+  const jetons = m.vivant ? [jetonEtat] : [m.etat === 'infecte' ? 'mort-infecte' : 'mort-sain', jetonEtat];
   if (m.role === 'garde') jetons.push(m.etat === 'sain' ? 'defense-sain' : 'defense-infecte');
   if (m.role === 'necromancien') jetons.push('necromancien');
   // Le Garde qui s'est protégé lui-même n'a pas besoin d'un second bouclier (Ben, 25/12).
@@ -104,7 +104,7 @@ const EPAISSEUR = [0, 60, 120, 180, 240, 300].map((a) => `<i class="cote" style=
 // retourne à l'apparition (délai --d) ; sinon il est déjà posé face visible.
 function jeton3D(nom, classe = '', { retourne = true, delai = 0.3 } = {}) {
   const etat = !nom ? 'cache' : retourne ? 'se-retourne' : 'visible';
-  return `<span class="jeton3d ${etat} ${classe}" style="--d:${delai}s"><span class="retournement"><img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">${EPAISSEUR}${nom ? `<img class="face recto" src="${jeton(nom)}" alt="" draggable="false">` : ''}</span></span>`;
+  return `<span class="jeton3d ${etat} ${classe}" style="--d:${delai}s"><span class="retournement"><img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">${EPAISSEUR}<img class="face recto" src="${nom ? jeton(nom) : 'jetons/jeton-verso.webp'}" alt="" draggable="false"></span></span>`;
 }
 // Jeton de potion (rectangle debout) : quatre côtés ; le verso montre la potion consommée.
 const TRANCHE_POTION = ['g', 'd', 'h', 'b'].map((c) => `<i class="cote-potion ${c}"></i>`).join('');
@@ -609,7 +609,7 @@ export function ecranJeu(vue, selection, { debut, hote = '', rolesBots = null } 
     ${hote}
     ${mort}
     ${corps}
-    ${deNuit ? '' : `<section class="panneau"><h2>Le village</h2>${listeVillage(vue, { rolesBots })}</section>`}
+    ${!deNuit || (vue.moi && !vue.moi.vivant) ? `<section class="panneau"><h2>Le village</h2>${listeVillage(vue, { rolesBots })}</section>` : ''}
     ${vue.journal?.length && !deNuit ? `<details class="panneau journal"><summary>Journal de la partie</summary><ul>${vue.journal.map((l) => `<li>${esc(l.texte)}</li>`).join('')}</ul></details>` : ''}
     ${maCarte(vue)}
   `;
