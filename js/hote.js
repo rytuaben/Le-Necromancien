@@ -1,9 +1,9 @@
 // État de la partie tenu par le téléphone de l'hôte.
 // Fonctions pures autant que possible, pour pouvoir les tester sans navigateur.
 
-import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.10.4';
-import { vueJeu } from './moteur.js?v=0.10.4';
-import { PROFILS, profilValide, profilAuHasard } from './profils.js?v=0.10.4';
+import { ROLE_PAR_ID, totalComposition } from './roles.js?v=0.10.5';
+import { vueJeu } from './moteur.js?v=0.10.5';
+import { PROFILS, profilValide, profilAuHasard } from './profils.js?v=0.10.5';
 
 export const MAX_JOUEURS = 18;
 export const MIN_JOUEURS_CONSEILLE = 6;

@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.10.4';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.10.4';
-import { avatar } from './profils.js?v=0.10.4';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.10.5';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.10.5';
+import { avatar } from './profils.js?v=0.10.5';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -371,8 +371,8 @@ function ecranDepouillement(vue, etape) {
     <section class="panneau centre depouillement ${mort ? 'avec-mort' : ''}" data-anim="depouillement-${etape.id}" style="--t1:${t1.toFixed(2)}s">
       <h2>Le résultat du vote</h2>
       <div class="scene-vote" style="height:${hauteur}px">${blocs}</div>
-      ${mort ? `<p class="annonce-vote" style="--d:${(T_RETOURNE + 1.5).toFixed(2)}s">C'était <strong>${esc(mort.nomRole)}</strong>${mort.etat ? `, <strong>${accordEtat(mort.etat, jm?.pronom === 'elle')}</strong>` : ''}.</p>` : ''}
-      ${mort?.eclipse ? `<p class="annonce-vote eclipse" style="--d:${(T_RETOURNE + 3).toFixed(2)}s">Une mystérieuse éclipse plonge le village dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien a transmis tous ses pouvoirs à sa Succube. La partie continue.</p>` : ''}
+      ${mort ? `<p class="annonce-vote" style="--d:${(T_RETOURNE + 2.7).toFixed(2)}s">C'était <strong>${esc(mort.nomRole)}</strong>${mort.etat ? `, <strong>${accordEtat(mort.etat, jm?.pronom === 'elle')}</strong>` : ''}.</p>` : ''}
+      ${mort?.eclipse ? `<p class="annonce-vote eclipse" style="--d:${(T_RETOURNE + 4).toFixed(2)}s">Une mystérieuse éclipse plonge le village dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien a transmis tous ses pouvoirs à sa Succube. La partie continue.</p>` : ''}
       ${d.blancGagne ? `<p class="grand annonce-vote" style="--d:${(t1 + 2).toFixed(2)}s">Le vote blanc l’emporte : personne n’est condamné.</p>` : ''}
       ${lignesAutres ? `<div class="autres-votes" style="--d:${tAutres}s"><p class="titre-rang">Détail des votes</p><ul>${lignesAutres}</ul></div>` : ''}
     </section>`;
@@ -428,8 +428,8 @@ function ecranTranche(vue, etape) {
     <section class="panneau centre tranche ${pret ? '' : 'en-attente'}" ${pret ? `data-anim="tranche-${etape.id}"` : ''}>
       <h2>${esc(r.titre || 'Le Maire a tranché')}</h2>
       <div class="rangee-egalite grande">${cartes}</div>
-      <p class="annonce-vote" style="--d:3.9s">C'était <strong>${esc(r.nomRole)}</strong>${r.etat ? `, <strong>${accordEtat(r.etat, jm?.pronom === 'elle')}</strong>` : ''}.</p>
-      ${r.eclipse ? '<p class="annonce-vote eclipse" style="--d:5.4s">Une mystérieuse éclipse plonge le village dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien a transmis tous ses pouvoirs à sa Succube. La partie continue.</p>' : ''}
+      <p class="annonce-vote" style="--d:4.8s">C'était <strong>${esc(r.nomRole)}</strong>${r.etat ? `, <strong>${accordEtat(r.etat, jm?.pronom === 'elle')}</strong>` : ''}.</p>
+      ${r.eclipse ? '<p class="annonce-vote eclipse" style="--d:6s">Une mystérieuse éclipse plonge le village dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien a transmis tous ses pouvoirs à sa Succube. La partie continue.</p>' : ''}
     </section>`;
 }
 

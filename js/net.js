@@ -7,8 +7,8 @@
 //   eveil-necromancien/v1/ABCD/h/<joueur>    joueur -> hôte
 //   eveil-necromancien/v1/ABCD/c/<joueur>    hôte -> joueur
 
-import mqtt from '../vendor/mqtt.esm.js?v=0.10.4';
-import { nouvellePaire, importerPrivee, cleCommune, chiffrer, dechiffrer } from './chiffre.js?v=0.10.4';
+import mqtt from '../vendor/mqtt.esm.js?v=0.10.5';
+import { nouvellePaire, importerPrivee, cleCommune, chiffrer, dechiffrer } from './chiffre.js?v=0.10.5';
 
 const RELAIS_PAR_DEFAUT = 'wss://broker.emqx.io:8084/mqtt';
 const RACINE = 'eveil-necromancien/v1/';
