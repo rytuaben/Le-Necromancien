@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.8.8';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.8.8';
-import { avatar } from './profils.js?v=0.8.8';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.8.9';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.8.9';
+import { avatar } from './profils.js?v=0.8.9';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -46,7 +46,8 @@ function listeCibles(vue, ids, selection, max, actuel = null, verts = null, marq
   return tableRonde(vue.joueurs.length, moi, (id) => {
     const j = vue.joueurs[id];
     const visuel = j.carteRevelee ? `<img src="${imageRole(j.carteRevelee)}" alt="" draggable="false">` : avatar(j.nom, j.profil);
-    const etiquettes = `${j.estMaire ? '<span class="etiquette">maire</span>' : ''}${id === moi ? '<span class="etiquette">toi</span>' : ''}`;
+    const aVote = vue.etape?.ontVote?.includes(id) ? '<span class="a-vote" title="A voté">✓</span>' : '';
+    const etiquettes = `${aVote}${j.estMaire ? '<span class="etiquette">maire</span>' : ''}${id === moi ? '<span class="etiquette">toi</span>' : ''}`;
     const contenu = `${visuel}<span class="nom-place">${esc(j.nom)}</span>${etiquettes}`;
     if (verts?.includes(id)) {
       return `<div class="siege infecte">${contenu}<span class="etiquette">${texteVert}</span></div>`;
@@ -505,6 +506,7 @@ function ecranJour(vue, etape, selection, debut) {
         ${etape.type === 'vote' ? minuteur(etape) : ''}
         <p>${moi?.vivant ? 'Ton vote est enregistré.' : 'Les vivants votent.'}</p>
         <p class="grand">${etape.votants} / ${etape.total} votes</p>
+        ${listeCibles(vue, [], selection, 0)}
       </section>`;
   }
   if (etape.type === 'servante') {

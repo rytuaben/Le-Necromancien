@@ -614,3 +614,7 @@ button.carte-egalite { cursor: pointer; }
 .profils-compo { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
 .mini-btn { font: inherit; font-size: .9rem; padding: 7px 11px; border-radius: 999px; border: 2px solid #000; background: #ffd9b4; color: #1a1208; cursor: pointer; }
 .mini-btn.actif { background: #d8965a; font-weight: 600; }
+
+/* Vote : ceux qui ont déjà voté */
+.a-vote { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; background: #2f6b2a; color: #fff; border: 2px solid #000; font-size: 12px; line-height: 16px; text-align: center; font-weight: 700; z-index: 2; animation: apparait .3s ease both; }
+.oeil.retenu { opacity: 0 !important; transition: none; }
