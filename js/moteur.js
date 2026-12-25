@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.8.4';
+import { ROLE_PAR_ID } from './roles.js?v=0.8.5';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -124,10 +124,16 @@ function commencerNuit(partie) {
   // téléphone, tête baissée, puis referme les yeux : un joueur infecté cette nuit le découvre.
   plan.push({ cle: 'verification' }, { cle: 'infectes' });
   if (compo.has('tavernier')) plan.push({ cle: 'tavernier' });
-  // Ben (25/12) : après la Sorcière, puis après le Savant Fou, les infectés se revoient
-  // (sauf si celui qui aurait pu infecter est mort : personne n'a pu changer d'état).
-  if (compo.has('sorciere')) plan.push({ cle: 'sorciere' }, { cle: 'verification', encore: 'sorciere' }, { cle: 'infectes', encore: 'sorciere' });
-  if (compo.has('savant-fou') && jeu.nuit >= 2) plan.push({ cle: 'savant-fou' }, { cle: 'verification', encore: 'savant-fou' }, { cle: 'infectes', encore: 'savant-fou' });
+  // Ben (25/12) : le Savant Fou ne doit pas savoir qui est infecté ; plus de réveil des infectés
+  // entre la Sorcière et lui. Un seul second réveil, après le dernier rôle qui peut infecter, et
+  // seulement si un rôle qui agit (pas une simple information) passe encore ensuite : le Corbeau.
+  const infecteurs = [];
+  if (compo.has('sorciere')) { plan.push({ cle: 'sorciere' }); infecteurs.push('sorciere'); }
+  if (compo.has('savant-fou') && jeu.nuit >= 2) { plan.push({ cle: 'savant-fou' }); infecteurs.push('savant-fou'); }
+  if (infecteurs.length && compo.has('corbeau')) {
+    const encore = { encore: infecteurs, apres: 'corbeau' };
+    plan.push({ cle: 'verification', ...encore }, { cle: 'infectes', ...encore });
+  }
   // Ben : l'Aveugle, puis le Corbeau en tout dernier.
   if (compo.has('aveugle')) plan.push({ cle: 'aveugle' });
   if (compo.has('corbeau')) plan.push({ cle: 'corbeau' });
@@ -156,7 +162,8 @@ function etapeDeNuit(partie, cle, options = {}) {
   // Ben (24/12) : pas de second réveil si personne n'a pu infecter depuis le premier
   // (Sorcière et Savant Fou morts) : on ne se fonde que sur ce que tout le monde sait.
   if (options.encore && (cle === 'verification' || cle === 'infectes')) {
-    if (!vivantAvecRole(partie, options.encore)) return null;
+    if (!options.encore.some((r) => vivantAvecRole(partie, r))) return null;
+    if (options.apres && !vivantAvecRole(partie, options.apres)) return null;
   }
   if (cle === 'verification') {
     return {
