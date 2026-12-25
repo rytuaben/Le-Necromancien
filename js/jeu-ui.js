@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.10.2';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.10.2';
-import { avatar } from './profils.js?v=0.10.2';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.10.3';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.10.3';
+import { avatar } from './profils.js?v=0.10.3';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -281,9 +281,9 @@ export function listeVillage(vue, { rolesBots = null } = {}) {
   return tableRonde(vue.joueurs.length, moi, (id) => {
     const j = vue.joueurs[id];
     const etat = j.etatRevele;
-    const jet = etat ? (j.carteRevelee === 'ermite' ? (etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (etat === 'infecte' ? 'etat-infecte' : 'etat-sain')) : null;
+    const jet = !etat ? null : !j.vivant ? (etat === 'infecte' ? 'mort-infecte' : 'mort-sain') : j.carteRevelee === 'ermite' ? (etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (etat === 'infecte' ? 'etat-infecte' : 'etat-sain');
     const visuel = j.carteRevelee
-      ? `<span class="visuel-place"><img src="${imageRole(j.carteRevelee)}" alt="" draggable="false">${jet ? jeton3D(jet, 'jeton-place', { retourne: false }) : ''}</span>`
+      ? `<span class="visuel-place"><img src="${imageRole(j.carteRevelee)}" alt="" draggable="false">${jet ? jeton3D(jet, 'jeton-place', { delai: 0.4 }) : ''}</span>`
       : `<span class="visuel-place">${avatar(j.nom, j.profil)}${jeton3D(null, 'jeton-place')}</span>`;
     const role = j.roleRevele ? `${j.roleRevele}${etat ? ` · ${etat === 'infecte' ? 'infecté' : etat === 'folie' ? 'folie' : 'sain'}` : ''}` : (rolesBots?.[j.id] || '');
     return `<div class="siege village-place ${j.vivant ? '' : 'mort'}">${visuel}<span class="nom-place">${esc(j.nom)}</span>${j.estMaire ? '<span class="etiquette">maire</span>' : ''}${id === moi ? '<span class="etiquette">toi</span>' : ''}${role ? `<span class="role-place ${j.roleRevele ? '' : 'bot'}">${esc(role)}</span>` : ''}</div>`;
@@ -578,7 +578,7 @@ function ecranFin(vue) {
       <div class="recap-grille">
         ${vue.joueurs.map((j) => {
           const etat = j.etatRevele;
-          const jet = etat ? (j.carteRevelee === 'ermite' ? (etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (etat === 'infecte' ? 'etat-infecte' : 'etat-sain')) : null;
+          const jet = !etat ? null : !j.vivant ? (etat === 'infecte' ? 'mort-infecte' : 'mort-sain') : j.carteRevelee === 'ermite' ? (etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (etat === 'infecte' ? 'etat-infecte' : 'etat-sain');
           return `
           <div class="recap-joueur ${j.vivant ? '' : 'mort'}" style="--i:${j.id}">
             <div class="recap-carte">
