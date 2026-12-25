@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.9.0';
+import { ROLE_PAR_ID } from './roles.js?v=0.9.1';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -710,7 +710,7 @@ function clotureVote(partie, e) {
     type: 'depouillement', acteurs: [], classement, blancs, blancGagne,
     // Ben : aucun vote n'est anonyme, chacun voit qui a voté contre qui.
     votes: Object.entries(e.reponses).map(([votant, cible]) => ({ votant, cible })),
-    duree: Math.round((debutPremier(classement.length) + 5) * 1000), voix: 'Voici le résultat du vote.',
+    duree: Math.round((debutPremier(classement.length) + 14) * 1000), voix: 'Voici le résultat du vote.',
   } : null;
   if (!enTete.length) {
     annoncer(partie, 'Personne n’a reçu de vote : personne n’est condamné aujourd’hui.');
