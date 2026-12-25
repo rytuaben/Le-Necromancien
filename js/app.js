@@ -1,14 +1,14 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.9.7';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.9.7';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.9.7';
-import * as H from './hote.js?v=0.9.7';
-import * as M from './moteur.js?v=0.9.7';
-import { choixBot } from './bots.js?v=0.9.7';
-import { sonMort } from './sons.js?v=0.9.7';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.9.7';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.9.7';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.9.7';
-import { activerJouets } from './jouets.js?v=0.9.7';
+import qrcode from '../vendor/qrcode.mjs?v=0.9.8';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.9.8';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.9.8';
+import * as H from './hote.js?v=0.9.8';
+import * as M from './moteur.js?v=0.9.8';
+import { choixBot } from './bots.js?v=0.9.8';
+import { sonMort } from './sons.js?v=0.9.8';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.9.8';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.9.8';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.9.8';
+import { activerJouets } from './jouets.js?v=0.9.8';
 
 const $app = document.getElementById('app');
 
@@ -689,7 +689,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.9.7';
+const VERSION = '0.9.8';
 
 function render() {
   let html;
@@ -874,9 +874,9 @@ function oeilDePassage(mode) {
     $passage.className = 'oeil passage';
     void $passage.offsetWidth;
     $passage.classList.add('visible', 'ouvert');
-    plus(2000, () => $passage.classList.add('neutre'));
-    plus(3700, () => $passage.classList.remove('visible'));
-    plus(4600, () => $passage.classList.remove('ouvert'));
+    plus(900, () => $passage.classList.add('neutre'));
+    plus(2900, () => $passage.classList.remove('visible'));
+    plus(3800, () => $passage.classList.remove('ouvert'));
   } else {
     // Coucher : l'œil neutre est déjà ouvert, prend vite l'aspect du joueur en se fermant.
     $passage.className = 'oeil passage neutre fixe ouvert';
