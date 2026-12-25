@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.9.0';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.9.0';
-import { avatar } from './profils.js?v=0.9.0';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.9.1';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.9.1';
+import { avatar } from './profils.js?v=0.9.1';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -337,17 +337,22 @@ function ecranDepouillement(vue, etape) {
         <div class="votants" style="height:${entrees.length ? lignes * 64 : 0}px">${votants}</div>
       </div>`;
   }).join('');
-  // Les votes qui ne sont pas déjà affichés ci-dessus : au-delà du 3e, et les votes blancs.
-  const affiches = new Set(d.classement.map((c) => (c.blanc ? 'blanc' : c.joueur)));
+  // Ben (25/12) : à la fin, le détail complet de tous les votes (qui a voté contre qui), du plus visé au moins visé.
   const groupes = new Map();
   for (const v of d.votes || []) {
-    if (affiches.has(v.cible === null ? 'blanc' : v.cible)) continue;
     const cle = v.cible === null ? 'blanc' : v.cible;
     if (!groupes.has(cle)) groupes.set(cle, []);
     groupes.get(cle).push(v.votant);
   }
+  const corbeauSur = d.classement.find((c) => c.corbeau && !c.blanc)?.joueur;
+  if (corbeauSur !== undefined && !groupes.has(corbeauSur)) groupes.set(corbeauSur, []);
+  const total = (cle, ids) => ids.length + (cle === corbeauSur ? 1 : 0);
   const nomDe = (id) => (id === moi ? 'toi' : esc(vue.joueurs[id].nom));
-  const lignesAutres = [...groupes].map(([cle, ids]) => `<li class="${cle === moi ? 'contre-moi' : ''}"><strong>${cle === 'blanc' ? 'Vote blanc' : cle === moi ? 'Contre toi' : esc(vue.joueurs[cle].nom)}</strong> : ${ids.map(nomDe).join(', ')}</li>`).join('');
+  const lignesAutres = [...groupes].sort((a, b) => total(b[0], b[1]) - total(a[0], a[1])).map(([cle, ids]) => {
+    const qui = [...ids.map(nomDe), ...(cle === corbeauSur ? ['le Corbeau'] : [])];
+    const n = total(cle, ids);
+    return `<li class="${cle === moi ? 'contre-moi' : ''}"><strong>${cle === 'blanc' ? 'Vote blanc' : cle === moi ? 'Contre toi' : esc(vue.joueurs[cle].nom)}</strong> (${n}) : ${qui.join(', ')}</li>`;
+  }).join('');
   const tAutres = mort ? t1 + 8 : t1 + 3.4;
   const jm = mort ? vue.joueurs[mort.joueur] : null;
   return `
@@ -357,7 +362,7 @@ function ecranDepouillement(vue, etape) {
       ${mort ? `<p class="annonce-vote" style="--d:${(T_RETOURNE + 1.5).toFixed(2)}s">C'était <strong>${esc(mort.nomRole)}</strong>${mort.etat ? `, <strong>${accordEtat(mort.etat, jm?.pronom === 'elle')}</strong>` : ''}.</p>` : ''}
       ${mort?.eclipse ? `<p class="annonce-vote eclipse" style="--d:${(T_RETOURNE + 3).toFixed(2)}s">Une mystérieuse éclipse plonge le village dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien a transmis tous ses pouvoirs à sa Succube. La partie continue.</p>` : ''}
       ${d.blancGagne ? `<p class="grand annonce-vote" style="--d:${(t1 + 2).toFixed(2)}s">Le vote blanc l’emporte : personne n’est condamné.</p>` : ''}
-      ${lignesAutres ? `<div class="autres-votes" style="--d:${tAutres}s"><p class="titre-rang">Autres votes</p><ul>${lignesAutres}</ul></div>` : ''}
+      ${lignesAutres ? `<div class="autres-votes" style="--d:${tAutres}s"><p class="titre-rang">Détail des votes</p><ul>${lignesAutres}</ul></div>` : ''}
     </section>`;
 }
 
