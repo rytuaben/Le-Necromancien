@@ -7,7 +7,7 @@ const reduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Ce qui sert à jouer (boutons, cibles, glisser sa place) garde son comportement normal.
 const INTERDIT = 'button, a, input, select, label, [data-action], [data-glisser]';
 // Cartes et jetons épais : on les incline sous le doigt, comme dans les jeux de cartes numériques.
-const INCLINABLES = '.mini-carte, .carte-mort, .carte-vote, .carte-decouverte, .voyage, .jeton-mort, .jeton-vote, .jeton-decouvert';
+const INCLINABLES = '.mini-carte, .carte-mort, .carte-vote, .carte-decouverte, .voyage, .jeton-mort, .jeton-vote, .jeton-decouvert, .recap-carte, .visuel-place';
 // Jetons plats (images) et avatars autour de la table : ils sautillent.
 const SAUTEURS = 'img[src*="jetons/"]:not(.face), .siege .avatar, .siege > img';
 
@@ -100,10 +100,11 @@ export function activerJouets(racine, oeilActuel) {
       if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { chatouillerOeil(oeil); return; }
     }
     if (e.target.closest(INTERDIT)) return;
-    const carte = e.target.closest(INCLINABLES);
-    if (carte) { prendre(carte, e); return; }
+    // Un jeton posé sur une carte saute seul ; ailleurs, la carte s'incline sous le doigt.
     const objet = e.target.closest(SAUTEURS);
-    if (objet) sautiller(objet);
+    if (objet) { sautiller(objet); return; }
+    const carte = e.target.closest(INCLINABLES);
+    if (carte) prendre(carte, e);
   });
   window.addEventListener('pointermove', suivre);
   window.addEventListener('pointerup', lacher);

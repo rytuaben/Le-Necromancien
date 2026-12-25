@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.9.8';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.9.8';
-import { avatar } from './profils.js?v=0.9.8';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.9.9';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.9.9';
+import { avatar } from './profils.js?v=0.9.9';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -269,18 +269,19 @@ function ecranSorciere(vue, etape, selection) {
     </section>`;
 }
 
-function listeVillage(vue, { rolesBots = null } = {}) {
-  return `
-    <ul class="joueurs village">
-      ${vue.joueurs.map((j) => `
-        <li class="${j.vivant ? '' : 'mort'}">
-          <span class="pastille ${j.vivant ? 'ok' : ''}"></span>
-          <span class="nom">${esc(j.nom)}</span>
-          ${j.estMaire ? '<span class="etiquette">maire</span>' : ''}
-          ${j.roleRevele ? `<span class="etiquette role">${esc(j.roleRevele)}${j.etatRevele ? ` · ${j.etatRevele === 'infecte' ? 'infecté' : j.etatRevele === 'folie' ? 'folie' : 'sain'}` : ''}</span>` : ''}
-          ${!j.roleRevele && rolesBots?.[j.id] ? `<span class="etiquette bot">${esc(rolesBots[j.id])}</span>` : ''}
-        </li>`).join('')}
-    </ul>`;
+export function listeVillage(vue, { rolesBots = null } = {}) {
+  // Ben (25/12) : le village en cercle, comme autour de la vraie table.
+  const moi = vue.moi?.id ?? 0;
+  return tableRonde(vue.joueurs.length, moi, (id) => {
+    const j = vue.joueurs[id];
+    const etat = j.etatRevele;
+    const jet = etat ? (j.carteRevelee === 'ermite' ? (etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (etat === 'infecte' ? 'etat-infecte' : 'etat-sain')) : null;
+    const visuel = j.carteRevelee
+      ? `<span class="visuel-place"><img src="${imageRole(j.carteRevelee)}" alt="" draggable="false">${jet ? `<img class="jeton-place" src="${jeton(jet)}" alt="" draggable="false">` : ''}</span>`
+      : avatar(j.nom, j.profil);
+    const role = j.roleRevele ? `${j.roleRevele}${etat ? ` · ${etat === 'infecte' ? 'infecté' : etat === 'folie' ? 'folie' : 'sain'}` : ''}` : (rolesBots?.[j.id] || '');
+    return `<div class="siege village-place ${j.vivant ? '' : 'mort'}">${visuel}<span class="nom-place">${esc(j.nom)}</span>${j.estMaire ? '<span class="etiquette">maire</span>' : ''}${id === moi ? '<span class="etiquette">toi</span>' : ''}${role ? `<span class="role-place ${j.roleRevele ? '' : 'bot'}">${esc(role)}</span>` : ''}</div>`;
+  });
 }
 
 // Résultat du vote (Ben, 25/12) : le 1er en haut ; on révèle de bas en haut (3e, 2e, puis 1er).
