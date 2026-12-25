@@ -1,13 +1,13 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.7.7';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.7';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.7';
-import * as H from './hote.js?v=0.7.7';
-import * as M from './moteur.js?v=0.7.7';
-import { choixBot } from './bots.js?v=0.7.7';
-import { sonMort } from './sons.js?v=0.7.7';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.7';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.7';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.7.7';
+import qrcode from '../vendor/qrcode.mjs?v=0.7.8';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.8';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.8';
+import * as H from './hote.js?v=0.7.8';
+import * as M from './moteur.js?v=0.7.8';
+import { choixBot } from './bots.js?v=0.7.8';
+import { sonMort } from './sons.js?v=0.7.8';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.8';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.8';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.7.8';
 
 const $app = document.getElementById('app');
 
@@ -670,7 +670,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.7.7';
+const VERSION = '0.7.8';
 
 function render() {
   let html;
@@ -764,7 +764,7 @@ function glasSiJeMeurs() {
   if (etape?.type === 'depouillement' && etape.depouillement?.mort?.joueur === moi.id) {
     if (!mortSonnee && etape.debut) {
       mortSonnee = true;
-      setTimeout(sonMort, 10300);
+      setTimeout(sonMort, (M.debutPremier(etape.depouillement.classement.length) + M.T_RETOURNE_APRES + 0.5) * 1000);
     }
     return;
   }
@@ -863,7 +863,7 @@ function figerAnimations() {
     const debut = animationsJouees.get(el.dataset.anim);
     if (debut === undefined) { animationsJouees.set(el.dataset.anim, maintenant); continue; }
     const ecoule = maintenant - debut;
-    if (ecoule > 8000) { el.classList.add('sans-anim'); continue; }
+    if (ecoule > 30000) { el.classList.add('sans-anim'); continue; }
     for (const a of el.getAnimations({ subtree: true })) a.currentTime = ecoule;
   }
 }
