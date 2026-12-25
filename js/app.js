@@ -1,13 +1,14 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.9.6';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.9.6';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.9.6';
-import * as H from './hote.js?v=0.9.6';
-import * as M from './moteur.js?v=0.9.6';
-import { choixBot } from './bots.js?v=0.9.6';
-import { sonMort } from './sons.js?v=0.9.6';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.9.6';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.9.6';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.9.6';
+import qrcode from '../vendor/qrcode.mjs?v=0.9.7';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.9.7';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.9.7';
+import * as H from './hote.js?v=0.9.7';
+import * as M from './moteur.js?v=0.9.7';
+import { choixBot } from './bots.js?v=0.9.7';
+import { sonMort } from './sons.js?v=0.9.7';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.9.7';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.9.7';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.9.7';
+import { activerJouets } from './jouets.js?v=0.9.7';
 
 const $app = document.getElementById('app');
 
@@ -688,7 +689,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.9.6';
+const VERSION = '0.9.7';
 
 function render() {
   let html;
@@ -1377,3 +1378,6 @@ verifierMiseAJour();
 
 // Les voix arrivent parfois après le premier affichage : on redessine pour remplir la liste.
 if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschanged', () => { if (ui.ecran === 'hote') render(); });
+
+// Objets qui réagissent au doigt (cartes, jetons, avatars, œil) : pur plaisir, aucun effet sur la partie.
+activerJouets($app, () => $oeil);
