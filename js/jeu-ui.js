@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.9.3';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.9.3';
-import { avatar } from './profils.js?v=0.9.3';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.9.4';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.9.4';
+import { avatar } from './profils.js?v=0.9.4';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -67,7 +67,7 @@ function maCarte(vue) {
   if (!m) return '';
   let jetonEtat = m.etat === 'infecte' ? 'etat-infecte' : 'etat-sain';
   if (m.role === 'ermite') jetonEtat = m.etat === 'folie' ? 'ermite-folie' : 'ermite-sain';
-  const jetons = [jetonEtat];
+  const jetons = m.vivant ? [jetonEtat] : ['mort', jetonEtat];
   if (m.role === 'garde') jetons.push(m.etat === 'sain' ? 'defense-sain' : 'defense-infecte');
   if (m.role === 'necromancien') jetons.push('necromancien');
   // Le Garde qui s'est protégé lui-même n'a pas besoin d'un second bouclier (Ben, 25/12).
@@ -108,7 +108,7 @@ function decouverteSurLaTable(vue, etape) {
   const face = etape.carte
     ? `<img class="face recto" src="${imageRole(etape.carte)}" alt="" draggable="false">`
     : `<img class="face recto" src="${jeton(etape.jeton)}" alt="" draggable="false">`;
-  const dos = etape.carte ? '<img class="face verso" src="cartes/verso.webp" alt="" draggable="false">' : '<div class="face dos-jeton">?</div>';
+  const dos = etape.carte ? '<img class="face verso" src="cartes/verso.webp" alt="" draggable="false">' : '<img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">';
   if (cible === null || cible === undefined) {
     return `<div class="${etape.carte ? 'carte-decouverte' : 'jeton-decouvert'}"><div class="retournement">${dos}${face}</div></div>`;
   }
@@ -238,9 +238,9 @@ function ecranSorciere(vue, etape, selection) {
     const interdite = (p === 'soin' && etat !== 'sain') || (p === 'infection' && etat === 'sain');
     const usee = vue.potions && !vue.potions[p];
     return `<button class="potion ${potion === p ? 'choisie' : ''} ${interdite ? 'barree' : ''}" data-action="potion" data-potion="${p}" ${dispo ? '' : 'disabled'}>
-      <span class="potion-jeton">
-        <img class="vide" src="${jeton(`potion-${p}-usee`)}" alt="">
-        ${usee ? '' : `<img class="plein" src="${jeton(`potion-${p}`)}" alt="">`}
+      <span class="potion-jeton ${usee ? 'usee' : ''}">
+        <span class="bascule"><img class="vide" src="${jeton(`potion-${p}-vide`)}" alt=""><img class="plein" src="${jeton(`potion-${p}`)}" alt=""></span>
+        <img class="couchee" src="${jeton(`potion-${p}-usee`)}" alt="">
         <i class="bulle"></i><i class="bulle"></i><i class="bulle"></i><i class="bulle"></i><i class="bulle"></i><i class="bulle"></i>
       </span><span>${texte}</span></button>`;
   };
@@ -327,7 +327,7 @@ function ecranDepouillement(vue, etape) {
       ? `<div class="carte-vote"><div class="retournement">
           <div class="face verso-avatar">${avatar(j.nom, j.profil)}</div>
           <img class="face recto" src="${imageRole(mort.carte)}" alt="" draggable="false">
-        </div>${mort.jetonEtat ? `<div class="jeton-vote"><div class="retournement"><div class="face dos-jeton">?</div><img class="face recto" src="${jeton(mort.jetonEtat)}" alt=""></div></div>` : ''}</div>`
+        </div>${mort.jetonEtat ? `<div class="jeton-vote"><div class="retournement"><img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false"><img class="face recto" src="${jeton(mort.jetonEtat)}" alt=""></div></div>` : ''}</div>`
       : c.blanc ? '<div class="carte-blanche">Vote<br>blanc</div>' : avatar(j.nom, j.profil);
     return `
       <div class="rang ${premier ? 'premier' : 'part'} ${premier && mort ? 'condamne' : ''}" style="--d:${debutRang}s;--fin:${T_FIN.toFixed(2)}s;--p:${(debutRang + PAS_RANG - 0.4).toFixed(2)}s;--dx:${r === 1 ? 26 : -26}%;--dy:${hautPremier + 6}px">
@@ -408,7 +408,7 @@ function ecranTranche(vue, etape) {
       <div class="carte-vote"><div class="retournement">
         <div class="face verso-avatar">${avatar(j.nom, j.profil)}</div>
         <img class="face recto" src="${imageRole(r.carte)}" alt="" draggable="false">
-      </div>${r.jetonEtat ? `<div class="jeton-vote"><div class="retournement"><div class="face dos-jeton">?</div><img class="face recto" src="${jeton(r.jetonEtat)}" alt=""></div></div>` : ''}</div>
+      </div>${r.jetonEtat ? `<div class="jeton-vote"><div class="retournement"><img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false"><img class="face recto" src="${jeton(r.jetonEtat)}" alt=""></div></div>` : ''}</div>
       <span class="nom-vote">${r.joueur === vue.moi?.id ? 'Toi' : esc(j.nom)}</span></div>`;
   }).join('');
   const jm = vue.joueurs[r.joueur];
@@ -463,7 +463,7 @@ function ecranJour(vue, etape, selection, debut) {
             <img class="face recto" src="${imageRole(r.carte)}" alt="" draggable="false">
           </div></div>
           <div class="jeton-mort ${r.jetonEtat ? 'revele' : ''}"><div class="retournement">
-            <div class="face dos-jeton">?</div>
+            <img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">
             ${r.jetonEtat ? `<img class="face recto" src="${jeton(r.jetonEtat)}" alt="" draggable="false">` : ''}
           </div></div>
         </div>
