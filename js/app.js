@@ -1,13 +1,13 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.8.8';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.8.8';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.8.8';
-import * as H from './hote.js?v=0.8.8';
-import * as M from './moteur.js?v=0.8.8';
-import { choixBot } from './bots.js?v=0.8.8';
-import { sonMort } from './sons.js?v=0.8.8';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.8.8';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.8.8';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.8.8';
+import qrcode from '../vendor/qrcode.mjs?v=0.8.9';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.8.9';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.8.9';
+import * as H from './hote.js?v=0.8.9';
+import * as M from './moteur.js?v=0.8.9';
+import { choixBot } from './bots.js?v=0.8.9';
+import { sonMort } from './sons.js?v=0.8.9';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.8.9';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.8.9';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.8.9';
 
 const $app = document.getElementById('app');
 
@@ -675,7 +675,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.8.8';
+const VERSION = '0.8.9';
 
 function render() {
   let html;
@@ -839,6 +839,16 @@ function oeilDePassage(mode) {
   }
   minuteriesPassage.forEach(clearTimeout);
   const plus = (ms, f) => minuteriesPassage.push(setTimeout(f, ms));
+  // Ben (25/12) : un mort a déjà son œil de mort la nuit ; pas de second œil. Le sien apparaît
+  // seul, en fondu, avec le reste de l'écran.
+  if (mode === 'nuit' && $app.querySelector('.place-oeil')?.dataset.oeil === 'mort') {
+    $passage.className = 'oeil passage neutre';
+    if ($oeil) {
+      $oeil.classList.add('retenu');
+      plus(3600, () => $oeil?.classList.remove('retenu'));
+    }
+    return;
+  }
   $passage.className = 'oeil passage neutre';
   void $passage.offsetWidth;
   if (mode === 'jour') {

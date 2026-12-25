@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.8.8';
+import { ROLE_PAR_ID } from './roles.js?v=0.8.9';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -1047,6 +1047,8 @@ export function vueJeu(partie, token) {
       vue.etape.monVoteBlanc = e.reponses[token] === null;
     }
     vue.etape.votants = Object.keys(e.reponses).length;
+    // Ben (25/12) : un petit « v » à côté de ceux qui ont déjà voté (sans dire pour qui).
+    vue.etape.ontVote = Object.keys(e.reponses).map((t) => partie.joueurs.findIndex((x) => x.token === t));
     vue.etape.total = e.acteurs.length;
   }
   return vue;
