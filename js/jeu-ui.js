@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.8.9';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.8.9';
-import { avatar } from './profils.js?v=0.8.9';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.9.0';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.9.0';
+import { avatar } from './profils.js?v=0.9.0';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -508,6 +508,16 @@ function ecranJour(vue, etape, selection, debut) {
         <p class="grand">${etape.votants} / ${etape.total} votes</p>
         ${listeCibles(vue, [], selection, 0)}
       </section>`;
+  }
+  if (etape.type === 'servante' && etape.depouillement) {
+    // Le résumé du vote reste affiché (figé), la Servante a son choix en dessous.
+    const podium = ecranDepouillement(vue, { ...etape, debut: etape.debut || 1 })
+      .replace('panneau centre depouillement', 'panneau centre depouillement sans-anim')
+      .replace(/data-anim="[^"]*"/, '');
+    const choix = etape.monTour
+      ? `<section class="panneau centre"><h2>Servante</h2>${minuteur(etape)}<p>${esc(etape.consigne)}</p><button class="btn" data-action="servante">Me dévoiler et prendre son rôle</button></section>`
+      : `<section class="panneau centre"><p class="note">Un instant…</p>${minuteur(etape)}</section>`;
+    return podium + choix;
   }
   if (etape.type === 'servante') {
     if (etape.monTour) {

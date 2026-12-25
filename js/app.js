@@ -1,13 +1,13 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.8.9';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.8.9';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.8.9';
-import * as H from './hote.js?v=0.8.9';
-import * as M from './moteur.js?v=0.8.9';
-import { choixBot } from './bots.js?v=0.8.9';
-import { sonMort } from './sons.js?v=0.8.9';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.8.9';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.8.9';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.8.9';
+import qrcode from '../vendor/qrcode.mjs?v=0.9.0';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.9.0';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.9.0';
+import * as H from './hote.js?v=0.9.0';
+import * as M from './moteur.js?v=0.9.0';
+import { choixBot } from './bots.js?v=0.9.0';
+import { sonMort } from './sons.js?v=0.9.0';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.9.0';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.9.0';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.9.0';
 
 const $app = document.getElementById('app');
 
@@ -675,7 +675,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.8.9';
+const VERSION = '0.9.0';
 
 function render() {
   let html;
