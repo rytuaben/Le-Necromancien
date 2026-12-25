@@ -129,6 +129,46 @@ export function compositionProposee(n, profil = 'equilibre') {
   return compo;
 }
 
+// Variante d'un profil (Ben, 25/12) : chaque nouveau clic sur le même profil change légèrement la
+// sélection en restant dans l'esprit du profil. Les 3 premiers rôles du profil restent, les autres
+// sont tirés parmi ses rôles (les premiers de la liste plus souvent), et ±1 Simple Villageois.
+export function variationProfil(n, profil, precedente = null, aleatoire = Math.random) {
+  const pr = PROFILS_COMPO.find((x) => x.id === profil) || PROFILS_COMPO[0];
+  const base = compositionProposee(n, pr.id);
+  const signature = (c) => Object.entries(c).filter(([, v]) => v).sort().map(([k, v]) => k + v).join(',');
+  const avant = precedente ? signature(precedente) : signature(base);
+  const chaos = pr.id === 'chaos';
+  let ordre = pr.ordre.filter((id) => id !== 'ermite' || chaos || n >= 8);
+  if (n >= 8 && !chaos) ordre = ['necromancien', 'ermite', ...ordre.filter((id) => id !== 'necromancien' && id !== 'ermite')];
+  // Rôles du profil, puis les autres en réserve (rarement tirés) pour varier un peu plus.
+  const reserve = pr.id === 'debutant' ? [] : PRIORITE.filter((id) => !ordre.includes(id) && (id !== 'ermite' || chaos || n >= 8));
+  const noyau = ordre.slice(0, Math.min(3, ordre.length));
+  let compo = base;
+  for (let essai = 0; essai < 40; essai++) {
+    compo = {};
+    for (const id of noyau) compo[id] = 1;
+    const vBase = base.villageois || 0;
+    const villageois = Math.max(0, Math.min(Math.floor(n / 3), vBase + Math.floor(aleatoire() * 3) - 1));
+    let places = Math.max(0, n - noyau.length - villageois);
+    const candidats = [...ordre.slice(noyau.length).map((id, i) => ({ id, poids: 1 / (1 + i * 0.35) })), ...reserve.map((id) => ({ id, poids: 0.15 }))];
+    while (places > 0 && candidats.length) {
+      const total = candidats.reduce((a, c) => a + c.poids, 0);
+      let r = aleatoire() * total; let k = 0;
+      while (k < candidats.length - 1 && r > candidats[k].poids) { r -= candidats[k].poids; k += 1; }
+      const { id } = candidats.splice(k, 1)[0];
+      const infecteurs = ['sorciere', 'savant-fou'].filter((x) => compo[x]).length;
+      if (!chaos && n < 9 && infecteurs >= 1 && (id === 'sorciere' || id === 'savant-fou')) continue;
+      if (!chaos && n < 7 && id === 'fille-de-joie') continue;
+      compo[id] = 1; places -= 1;
+    }
+    if (!compo.tavernier && !compo.aveugle) continue;
+    const tot = totalComposition(compo);
+    if (tot < n) compo.villageois = n - tot;
+    if (signature(compo) !== avant) break;
+  }
+  return compo;
+}
+
 // Composition au hasard, mais jouable (Ben, 25/12) : toujours un Nécromancien et au moins un rôle
 // d'enquête ; pas trop de rôles qui infectent dans une petite partie ; différente de la précédente.
 export function compositionAleatoire(n, precedente = null, aleatoire = Math.random) {

@@ -1,13 +1,13 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.8.6';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, PROFILS_COMPO, totalComposition } from './roles.js?v=0.8.6';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.8.6';
-import * as H from './hote.js?v=0.8.6';
-import * as M from './moteur.js?v=0.8.6';
-import { choixBot } from './bots.js?v=0.8.6';
-import { sonMort } from './sons.js?v=0.8.6';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.8.6';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.8.6';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.8.6';
+import qrcode from '../vendor/qrcode.mjs?v=0.8.7';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.8.7';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.8.7';
+import * as H from './hote.js?v=0.8.7';
+import * as M from './moteur.js?v=0.8.7';
+import { choixBot } from './bots.js?v=0.8.7';
+import { sonMort } from './sons.js?v=0.8.7';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.8.7';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.8.7';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.8.7';
 
 const $app = document.getElementById('app');
 
@@ -602,7 +602,7 @@ function vueHote() {
         ${PROFILS_COMPO.map((pr) => `<button class="mini-btn ${ui.profilCompo === pr.id ? 'actif' : ''}" data-action="proposer" data-profil="${pr.id}">${esc(pr.nom)}</button>`).join('')}
         <button class="mini-btn ${ui.profilCompo === 'aleatoire' ? 'actif' : ''}" data-action="composition-aleatoire">🎲 Aléatoire</button>
       </div>
-      ${ui.profilCompo ? `<p class="note">${esc(ui.profilCompo === 'aleatoire' ? 'Une sélection au hasard, mais jouable : toujours un rôle d’enquête, pas trop de rôles qui infectent.' : PROFILS_COMPO.find((x) => x.id === ui.profilCompo)?.description || '')}</p>` : ''}
+      ${ui.profilCompo ? `<p class="note">${esc(ui.profilCompo === 'aleatoire' ? 'Une sélection au hasard, mais jouable : toujours un rôle d’enquête, pas trop de rôles qui infectent.' : (PROFILS_COMPO.find((x) => x.id === ui.profilCompo)?.description || '') + ' Clique encore pour une variante.')}</p>` : ''}
       <ul class="roles">
         ${ROLES.map((r) => {
           const n = p.composition[r.id] || 0;
@@ -675,7 +675,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.8.6';
+const VERSION = '0.8.7';
 
 function render() {
   let html;
@@ -1174,8 +1174,11 @@ const actions = {
     diffuser();
   },
   proposer(el) {
-    ui.profilCompo = el?.dataset?.profil || 'equilibre';
-    ui.partie.composition = compositionProposee(ui.partie.joueurs.length, ui.profilCompo);
+    const profil = el?.dataset?.profil || 'equilibre';
+    // Nouveau clic sur le même profil : une variante proche (Ben, 25/12).
+    const n = ui.partie.joueurs.length;
+    ui.partie.composition = ui.profilCompo === profil ? variationProfil(n, profil, ui.partie.composition) : compositionProposee(n, profil);
+    ui.profilCompo = profil;
     diffuser();
   },
   'composition-aleatoire'() {
