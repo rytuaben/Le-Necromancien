@@ -119,8 +119,11 @@ export function compositionProposee(n, profil = 'equilibre') {
   const compo = {};
   if (n <= 0) return compo;
   const villageois = Math.floor(n / pr.villageoisPar);
-  const speciaux = Math.min(pr.ordre.length, n - villageois);
-  for (let i = 0; i < speciaux; i++) compo[pr.ordre[i]] = 1;
+  // Ben (25/12) : l'Ermite est d'office là à partir de 8 joueurs ; en dessous, seulement en Chaos.
+  let ordre = pr.ordre.filter((id) => id !== 'ermite' || pr.id === 'chaos' || n >= 8);
+  if (n >= 8 && pr.id !== 'chaos') ordre = ['necromancien', 'ermite', ...ordre.filter((id) => id !== 'necromancien' && id !== 'ermite')];
+  const speciaux = Math.min(ordre.length, n - villageois);
+  for (let i = 0; i < speciaux; i++) compo[ordre[i]] = 1;
   const reste = n - speciaux;
   if (reste > 0) compo.villageois = reste;
   return compo;
@@ -139,7 +142,8 @@ export function compositionAleatoire(n, precedente = null, aleatoire = Math.rand
     let places = n - 1 - villageois;
     const prendre = (id) => { if (places > 0 && !compo[id]) { compo[id] = 1; places -= 1; } };
     prendre(aleatoire() < 0.5 ? 'tavernier' : 'aveugle');
-    const pool = PRIORITE.filter((id) => !compo[id] && !(n < 7 && id === 'fille-de-joie'));
+    if (n >= 8) prendre('ermite');
+    const pool = PRIORITE.filter((id) => !compo[id] && !(n < 7 && id === 'fille-de-joie') && id !== 'ermite');
     for (let i = pool.length - 1; i > 0; i--) { const k = Math.floor(aleatoire() * (i + 1)); [pool[i], pool[k]] = [pool[k], pool[i]]; }
     for (const id of pool) {
       if (places <= 0) break;
