@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.9.5';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.9.5';
-import { avatar } from './profils.js?v=0.9.5';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.9.6';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.9.6';
+import { avatar } from './profils.js?v=0.9.6';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -97,6 +97,9 @@ function maCarte(vue) {
 // Emplacement de l'œil animé (l'œil lui-même vit hors du rendu pour que ses animations ne redémarrent pas).
 // Blanc de l'œil : jaune pour le détenteur du pouvoir du Nécromancien (Succube comprise), teinté pour les infectés.
 let teinteOeil = 'sain';
+// Tranche des jetons quand ils se retournent : six faces latérales autour de l'hexagone, pour une
+// épaisseur proche de celle d'une pièce de 2 € (2,2 mm pour 25,75 mm, soit 8,5 %).
+const EPAISSEUR = [0, 60, 120, 180, 240, 300].map((a) => `<i class="cote" style="--a:${a}deg;--l:${(0.62 + 0.18 * Math.cos((a + 90) * Math.PI / 180)).toFixed(2)}"></i>`).join('');
 const placeOeil = (mode, etat) => `<div class="place-oeil" data-oeil="${mode}" data-etat="${etat || 'sain'}" data-blanc="${etat === 'mort' ? `mort-${teinteOeil === 'sain' ? 'sain' : 'infecte'}` : teinteOeil}"></div>`;
 
 // La carte (Tavernier) ou le jeton (Aveugle) du joueur choisi quitte sa place, glisse au centre
@@ -108,7 +111,7 @@ function decouverteSurLaTable(vue, etape) {
   const face = etape.carte
     ? `<img class="face recto" src="${imageRole(etape.carte)}" alt="" draggable="false">`
     : `<img class="face recto" src="${jeton(etape.jeton)}" alt="" draggable="false">`;
-  const dos = etape.carte ? '<img class="face verso" src="cartes/verso.webp" alt="" draggable="false">' : '<img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">';
+  const dos = etape.carte ? '<img class="face verso" src="cartes/verso.webp" alt="" draggable="false">' : '<img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">' + EPAISSEUR;
   if (cible === null || cible === undefined) {
     return `<div class="${etape.carte ? 'carte-decouverte' : 'jeton-decouvert'}"><div class="retournement">${dos}${face}</div></div>`;
   }
@@ -327,7 +330,7 @@ function ecranDepouillement(vue, etape) {
       ? `<div class="carte-vote"><div class="retournement">
           <div class="face verso-avatar">${avatar(j.nom, j.profil)}</div>
           <img class="face recto" src="${imageRole(mort.carte)}" alt="" draggable="false">
-        </div>${mort.jetonEtat ? `<div class="jeton-vote"><div class="retournement"><img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false"><img class="face recto" src="${jeton(mort.jetonEtat)}" alt=""></div></div>` : ''}</div>`
+        </div>${mort.jetonEtat ? `<div class="jeton-vote"><div class="retournement"><img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">${EPAISSEUR}<img class="face recto" src="${jeton(mort.jetonEtat)}" alt=""></div></div>` : ''}</div>`
       : c.blanc ? '<div class="carte-blanche">Vote<br>blanc</div>' : avatar(j.nom, j.profil);
     return `
       <div class="rang ${premier ? 'premier' : 'part'} ${premier && mort ? 'condamne' : ''}" style="--d:${debutRang}s;--fin:${T_FIN.toFixed(2)}s;--p:${(debutRang + PAS_RANG - 0.4).toFixed(2)}s;--dx:${r === 1 ? 26 : -26}%;--dy:${hautPremier + 6}px">
@@ -408,7 +411,7 @@ function ecranTranche(vue, etape) {
       <div class="carte-vote"><div class="retournement">
         <div class="face verso-avatar">${avatar(j.nom, j.profil)}</div>
         <img class="face recto" src="${imageRole(r.carte)}" alt="" draggable="false">
-      </div>${r.jetonEtat ? `<div class="jeton-vote"><div class="retournement"><img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false"><img class="face recto" src="${jeton(r.jetonEtat)}" alt=""></div></div>` : ''}</div>
+      </div>${r.jetonEtat ? `<div class="jeton-vote"><div class="retournement"><img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">${EPAISSEUR}<img class="face recto" src="${jeton(r.jetonEtat)}" alt=""></div></div>` : ''}</div>
       <span class="nom-vote">${r.joueur === vue.moi?.id ? 'Toi' : esc(j.nom)}</span></div>`;
   }).join('');
   const jm = vue.joueurs[r.joueur];
@@ -463,7 +466,7 @@ function ecranJour(vue, etape, selection, debut) {
             <img class="face recto" src="${imageRole(r.carte)}" alt="" draggable="false">
           </div></div>
           <div class="jeton-mort ${r.jetonEtat ? 'revele' : ''}"><div class="retournement">
-            <img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">
+            <img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">${EPAISSEUR}
             ${r.jetonEtat ? `<img class="face recto" src="${jeton(r.jetonEtat)}" alt="" draggable="false">` : ''}
           </div></div>
         </div>

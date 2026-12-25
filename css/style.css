@@ -642,3 +642,10 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 .potion.utilisee .plein { animation: potion-vide 1s cubic-bezier(.5, 0, .4, 1) .45s both; }
 .potion.utilisee .couchee { animation: apparait .15s linear 2.05s forwards; }
 @keyframes potion-bascule { from { transform: rotate(0); } to { transform: rotate(90deg); } }
+/* Épaisseur des jetons qui se retournent (ratio d'une pièce de 2 € : 8,5 % du diamètre) */
+.jeton-mort, .jeton-vote, .voyage.jeton, .jeton-decouvert { container-type: inline-size; }
+.retournement .cote { position: absolute; left: 50%; top: 50%; width: 8.5cqw; height: 50cqw; margin: -25cqw 0 0 -4.25cqw; pointer-events: none;
+  background: #57524c; filter: brightness(var(--l)); transform: rotate(var(--a)) translateX(42.6cqw) rotateY(90deg); }
+.retournement:has(.cote) .face { box-shadow: none !important; }
+.retournement:has(.cote) .dos-jeton { transform: translateZ(4.25cqw); }
+.retournement:has(.cote) .recto { transform: rotateY(180deg) translateZ(4.25cqw); }
