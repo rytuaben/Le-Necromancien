@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.10.5';
+import { ROLE_PAR_ID } from './roles.js?v=0.10.6';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -716,7 +716,7 @@ function clotureVote(partie, e) {
     type: 'depouillement', acteurs: [], classement, blancs, blancGagne,
     // Ben : aucun vote n'est anonyme, chacun voit qui a voté contre qui.
     votes: Object.entries(e.reponses).map(([votant, cible]) => ({ votant, cible })),
-    duree: Math.round((debutPremier(classement.length) + 14) * 1000), voix: 'Voici le résultat du vote.',
+    duree: Math.round((debutPremier(classement.length) + 16) * 1000), voix: 'Voici le résultat du vote.',
   } : null;
   if (!enTete.length) {
     annoncer(partie, 'Personne n’a reçu de vote : personne n’est condamné aujourd’hui.');
@@ -988,6 +988,7 @@ export function vueJeu(partie, token) {
           etat: e.mort.etat,
           eclipse: !!e.mort.eclipse,
           jetonEtat: e.mort.etat ? (e.mort.etat === 'infecte' ? 'mort-infecte' : e.mort.etat === 'folie' ? 'mort-folie' : 'mort-sain') : null,
+          jetonVivant: e.mort.etat ? (e.mort.carte === 'ermite' ? (e.mort.etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (e.mort.etat === 'infecte' ? 'etat-infecte' : 'etat-sain')) : null,
         } : null,
         blancs: dep.blancs,
         blancGagne: !!dep.blancGagne,
@@ -1011,6 +1012,7 @@ export function vueJeu(partie, token) {
         etat: e.etat,
         eclipse: !!e.eclipse,
         jetonEtat: e.etat ? (e.etat === 'infecte' ? 'mort-infecte' : e.etat === 'folie' ? 'mort-folie' : 'mort-sain') : null,
+          jetonVivant: e.etat ? (e.carte === 'ermite' ? (e.etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (e.etat === 'infecte' ? 'etat-infecte' : 'etat-sain')) : null,
       } : null,
     } : null,
     journal: jeu.journal.slice(-30),
