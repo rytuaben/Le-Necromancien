@@ -416,9 +416,9 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 /* Uniquement des transformations (fluide sur téléphone) : la carte part de sa place agrandie,
    se soulève en glissant vers le centre, puis se retourne avec un léger rebond. */
 .voyage { position: absolute; z-index: 6; aspect-ratio: 1; left: 50%; top: 50%; width: 56cqw; --l: 56; perspective: 900px;
-  transform: translate(-50%, -50%); will-change: transform; animation: vers-centre 1.1s cubic-bezier(.45, .05, .2, 1) .25s both; }
+  transform: translate(-50%, -50%); animation: vers-centre 1.1s cubic-bezier(.45, .05, .2, 1) .25s both; }
 .voyage.jeton { width: 36cqw; --l: 36; }
-.voyage .retournement { transform-style: preserve-3d; will-change: transform; animation: retourne-souple 1s cubic-bezier(.25, .8, .3, 1.15) 1.45s both; }
+.voyage .retournement { transform-style: preserve-3d; animation: retourne-souple 1s cubic-bezier(.25, .8, .3, 1.15) 1.45s both; }
 .voyage .retournement .face { box-shadow: 0 8px 22px rgba(0,0,0,.45); }
 @keyframes vers-centre {
   0% { transform: translate(calc(-50% + (var(--x0n) - 50) * 1cqw), calc(-50% + (var(--y0n) - 50) * 1cqw)) scale(calc(var(--t0n) * 1.45 / var(--l))); }
@@ -689,10 +689,10 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
   50% { rotate: -1 .2 0 4deg; }
   75% { rotate: .2 -1 0 7deg; }
 }
-.jeton-mort.revele .retournement { animation: retourne 0.7s cubic-bezier(.3,.7,.3,1) 2.9s both, vacille 9s ease-in-out 3.6s infinite; }
-.jeton-vote .retournement { animation: retourne .7s cubic-bezier(.3,.7,.3,1) calc(var(--t1) + 6.7s) both, vacille 9s ease-in-out calc(var(--t1) + 7.4s) infinite; }
-.tranche .jeton-vote .retournement { animation: retourne .7s cubic-bezier(.3,.7,.3,1) 3.5s both, vacille 9s ease-in-out 4.2s infinite; }
-.jeton-decouvert .retournement { animation: retourne .9s cubic-bezier(.3,.7,.3,1) .6s both, vacille 9s ease-in-out 1.5s infinite; }
+.jeton-mort.revele .retournement { animation: retourne-jeton .9s cubic-bezier(.3,.7,.3,1.1) 2.9s both, vacille 9s ease-in-out 3.8s infinite; }
+.jeton-vote .retournement { animation: retourne-jeton .9s cubic-bezier(.3,.7,.3,1.1) calc(var(--t1) + 6.7s) both, vacille 9s ease-in-out calc(var(--t1) + 7.6s) infinite; }
+.tranche .jeton-vote .retournement { animation: retourne-jeton .9s cubic-bezier(.3,.7,.3,1.1) 3.5s both, vacille 9s ease-in-out 4.4s infinite; }
+.jeton-decouvert .retournement { animation: retourne-jeton .9s cubic-bezier(.3,.7,.3,1.1) .6s both, vacille 9s ease-in-out 1.5s infinite; }
 .voyage.jeton .retournement { animation: retourne-souple 1s cubic-bezier(.25, .8, .3, 1.15) 1.45s both, vacille 9s ease-in-out 2.45s infinite; }
 .revelation.sans-anim .jeton-mort.revele .retournement, .depouillement.sans-anim .jeton-vote .retournement, .tranche.sans-anim .jeton-vote .retournement,
 .decouverte.sans-anim .jeton-decouvert .retournement, .decouverte.sans-anim .voyage.jeton .retournement { animation: vacille 9s ease-in-out infinite; transform: rotateY(180deg); }
@@ -708,3 +708,24 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 .recap-joueur:nth-child(3n+2) .recap-jeton { rotate: -6deg; }
 .recap-joueur:nth-child(3n) .recap-jeton { rotate: 3deg; }
 .village-place.mort .jeton-place { filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)) !important; }
+/* Jetons d'état en 3D : épais, verso au dos ; ils se retournent quand ils sont révélés */
+.jeton3d { display: inline-block; position: relative; aspect-ratio: 1; perspective: 600px; container-type: inline-size; vertical-align: middle; }
+.jeton3d .retournement { display: block; transition: transform .8s cubic-bezier(.3,.7,.3,1.1); }
+.jeton3d .face { border-radius: 0; }
+.jeton3d.visible .retournement { transform: rotateY(180deg); animation: vacille 9s ease-in-out infinite; }
+.jeton3d.se-retourne .retournement { animation: retourne-jeton .9s cubic-bezier(.3,.7,.3,1.1) var(--d, .3s) both, vacille 9s ease-in-out calc(var(--d, .3s) + .9s) infinite; }
+@keyframes retourne-jeton {
+  0% { transform: translateY(0) rotateY(0) scale(1); }
+  45% { transform: translateY(-18%) rotateY(110deg) scale(1.12); }
+  100% { transform: translateY(0) rotateY(180deg) scale(1); }
+}
+.jeton3d.cache .retournement { animation: vacille 11s ease-in-out infinite; }
+.sans-anim .jeton3d.se-retourne .retournement { animation: vacille 9s ease-in-out infinite; transform: rotateY(180deg); }
+.mon-etat .jeton3d { width: 56px; flex: none; }
+.jeton3d.jeton-grand { width: 120px; display: block; margin: 8px auto; }
+.recap-carte .jeton3d.recap-jeton { position: absolute; right: -6%; bottom: -6%; width: 42%; border-radius: 0; box-shadow: none; }
+.village-place .jeton3d.jeton-place { position: absolute; right: -14%; bottom: -14%; width: 52% !important; }
+.village-place .visuel-place .avatar { width: 100%; }
+.village-place.mort .jeton3d img { filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)) !important; }
+
+.jeton-vote { width: 50%; left: 66%; }

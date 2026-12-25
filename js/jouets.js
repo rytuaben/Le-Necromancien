@@ -7,7 +7,7 @@ const reduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Ce qui sert à jouer (boutons, cibles, glisser sa place) garde son comportement normal.
 const INTERDIT = 'button, a, input, select, label, [data-action], [data-glisser]';
 // Cartes et jetons épais : on les incline sous le doigt, comme dans les jeux de cartes numériques.
-const INCLINABLES = '.mini-carte, .carte-mort, .carte-vote, .carte-decouverte, .voyage, .jeton-mort, .jeton-vote, .jeton-decouvert, .recap-carte, .visuel-place';
+const INCLINABLES = '.mini-carte, .carte-mort, .carte-vote, .carte-decouverte, .voyage, .jeton-mort, .jeton-vote, .jeton-decouvert, .jeton3d, .recap-carte, .visuel-place';
 // Jetons plats (images) et avatars autour de la table : ils sautillent.
 const SAUTEURS = 'img[src*="jetons/"]:not(.face), .siege .avatar, .siege > img';
 
@@ -52,7 +52,7 @@ function lacher(e) {
     { transform: rebond(0, 1) },
   ], { duration: 650, easing: 'ease-out' });
   // Simple tapotement sur un jeton épais : il saute et fait un tour sur lui-même (on voit sa tranche).
-  if (performance.now() - debut < 260 && el.matches('.jeton-mort, .jeton-vote, .jeton-decouvert')) {
+  if (performance.now() - debut < 260 && el.matches('.jeton-mort, .jeton-vote, .jeton-decouvert, .jeton3d')) {
     const r = el.querySelector('.retournement');
     if (r) {
       const sens = Math.random() < 0.5 ? -1 : 1;
@@ -69,6 +69,18 @@ function lacher(e) {
 
 // Jeton plat ou avatar : petit saut, rotation au hasard, écrasement à l'atterrissage.
 function sautiller(el) {
+  // Jeton plat : il tourne aussi sur lui-même en 3D pendant le saut.
+  if (el.matches('img[src*="jetons/"]')) {
+    const sens = Math.random() < 0.5 ? -1 : 1;
+    anim(el, [
+      { transform: 'perspective(400px) translateY(0) rotateY(0) rotateX(0)' },
+      { transform: `perspective(400px) translateY(-35%) rotateY(${120 * sens}deg) rotateX(18deg)`, offset: 0.4 },
+      { transform: `perspective(400px) translateY(0) rotateY(${360 * sens}deg) rotateX(0)`, offset: 0.8 },
+      { transform: `perspective(400px) translateY(-5%) rotateY(${360 * sens}deg) rotateX(0)`, offset: 0.9 },
+      { transform: `perspective(400px) translateY(0) rotateY(${360 * sens}deg) rotateX(0)` },
+    ], { duration: 800, easing: 'cubic-bezier(.3,.6,.4,1)' });
+    return;
+  }
   const z = hasard(-22, 22);
   anim(el, [
     { transform: 'translateY(0) rotate(0) scale(1, 1)' },
