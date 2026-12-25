@@ -490,3 +490,65 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 }
 .depouillement.sans-anim .rang, .depouillement.sans-anim .votant { animation: none; opacity: 1; }
 .depouillement.sans-anim .vote-cible .avatar { animation: none; }
+
+/* Résultat du vote, suite (v0.7.6) */
+.depouillement .rang.part { animation: apparait .7s ease var(--d) both, glisse-bas .9s ease-in var(--fin) forwards; }
+.depouillement:not(.avec-mort) .rang.part { animation: apparait .7s ease var(--d) both; }
+@keyframes glisse-bas { from { opacity: 1; transform: none; max-height: 800px; margin-bottom: 18px; } to { opacity: 0; transform: translateY(160px); max-height: 0; margin-bottom: 0; } }
+.carte-corbeau { width: 44px; aspect-ratio: 1; border-radius: 12%; border: 2px solid #000; box-sizing: border-box; object-fit: cover; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.vote-cible { position: relative; transform-origin: 50% 0; }
+.carte-vote { position: relative; width: 100%; aspect-ratio: 1; perspective: 700px; }
+.carte-vote .retournement .face { border-radius: 12%; box-shadow: none; }
+.carte-vote .verso-avatar .avatar { height: 100%; }
+.rang.condamne { animation: apparait .7s ease var(--d) both, place-condamne .8s ease 8.8s forwards; }
+@keyframes place-condamne { to { padding-bottom: 130px; } }
+.rang.condamne .vote-par { animation: disparait .4s ease 8.8s forwards; }
+@keyframes disparait { to { opacity: 0; } }
+.rang.condamne .votants { animation: descend .8s ease 8.8s forwards; }
+@keyframes descend { to { transform: translateY(120px); } }
+.rang.condamne .vote-cible { animation: grandit-condamne .8s cubic-bezier(.3, .7, .3, 1.1) 9s forwards; }
+@keyframes grandit-condamne { to { transform: scale(1.8); } }
+.rang.condamne .carte-vote > .retournement { animation: retourne .9s cubic-bezier(.3,.7,.3,1) 9.8s both; }
+.rang.condamne .carte-vote > .retournement .recto { animation: deuil 1.2s ease 10.9s both; }
+.jeton-vote { position: absolute; left: 70%; top: 58%; width: 42%; aspect-ratio: 1; perspective: 500px; opacity: 0; animation: apparait .4s ease 10.6s both; }
+.jeton-vote .retournement { animation: retourne .7s cubic-bezier(.3,.7,.3,1) 10.9s both; }
+.jeton-vote .face { border-radius: 10px; }
+.annonce-vote { opacity: 0; animation: apparait .6s ease var(--d) both; margin: 6px 0 12px; }
+.autres-votes { opacity: 0; animation: apparait .6s ease var(--d) both; text-align: left; margin-top: 8px; }
+.autres-votes ul { list-style: none; padding: 0; margin: 0; font-size: .9rem; }
+.autres-votes li { padding: 4px 0; border-top: 1px solid rgba(255,255,255,.06); }
+.autres-votes li.contre-moi { color: #ffd9b4; }
+.depouillement.sans-anim .rang.part, .depouillement.sans-anim .annonce-vote, .depouillement.sans-anim .autres-votes, .depouillement.sans-anim .jeton-vote { animation: none; opacity: 1; }
+.depouillement.avec-mort.sans-anim .rang.part { display: none; }
+.depouillement.sans-anim .rang.condamne, .depouillement.sans-anim .rang.condamne * { animation: none !important; }
+.depouillement.sans-anim .rang.condamne { padding-bottom: 130px; }
+.depouillement.sans-anim .rang.condamne .vote-par { opacity: 0; }
+.depouillement.sans-anim .rang.condamne .votants { transform: translateY(120px); }
+.depouillement.sans-anim .rang.condamne .votant { opacity: 1; }
+.depouillement.sans-anim .rang.condamne .vote-cible { transform: scale(1.8); }
+.depouillement.sans-anim .rang.condamne .retournement { transform: rotateY(180deg); }
+.depouillement.sans-anim .rang.condamne .carte-vote .recto { filter: grayscale(1) brightness(.8); }
+
+/* Pupilles (Ben, 25/12) : rondes pour les sains, losange pour le Nécromancien et la Succube, losange adouci pour les infectés */
+.oeil .pupille.losange, .oeil .pupille.losange-doux { display: none; }
+.oeil[data-blanc="necro"] .pupille.ronde, .oeil[data-blanc="infecte"] .pupille.ronde { display: none; }
+.oeil[data-blanc="necro"] .pupille.losange { display: inline; }
+.oeil[data-blanc="infecte"] .pupille.losange-doux { display: inline; }
+/* Œil des morts : à peine différent selon l'état à la mort */
+.oeil[data-blanc="mort-infecte"] .blanc { fill: #dfe2c6; }
+.oeil[data-blanc="mort-sain"] .blanc { fill: #e6dccf; }
+.oeil.mort[data-blanc="mort-sain"] .iris { fill: #aab6c4; }
+.oeil.mort[data-blanc="mort-infecte"] .iris { fill: #b4b8a6; }
+
+/* Écran de fin : qui était qui */
+.recap-grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; }
+.recap-joueur { display: flex; flex-direction: column; align-items: center; text-align: center; opacity: 0; animation: apparait .5s ease both; }
+.recap-joueur { animation-delay: calc(var(--i, 0) * 0.12s + .3s); }
+.recap-carte { position: relative; width: 100%; aspect-ratio: 1; }
+.recap-carte > img:first-child { width: 100%; height: 100%; border-radius: 10%; display: block; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.recap-jeton { position: absolute; right: -6%; bottom: -6%; width: 40%; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.recap-joueur.mort .recap-carte > img:first-child { filter: grayscale(1) brightness(.8); }
+.recap-nom { font-weight: 600; margin-top: 6px; font-size: .9rem; }
+.recap-role { font-size: .75rem; color: var(--doux); line-height: 1.2; }
+
+.carte-blanche { width: 100%; aspect-ratio: 1; border-radius: 12%; border: 3px dashed rgba(255, 217, 180, .6); box-sizing: border-box; display: grid; place-items: center; color: #ffd9b4; font-weight: 600; font-size: .8rem; line-height: 1.15; background: rgba(255, 217, 180, .06); }
