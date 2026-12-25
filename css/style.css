@@ -594,3 +594,18 @@ button.carte-egalite { cursor: pointer; }
 .oeil.intro .clignement.bas { animation: deux-clins-bas 1s ease-in-out 5.5s both !important; }
 @keyframes deux-clins-haut { 0%, 40%, 100% { transform: translateY(-36px); } 20%, 60% { transform: translateY(0); } 80% { transform: translateY(-36px); } }
 @keyframes deux-clins-bas { 0%, 40%, 100% { transform: translateY(36px); } 20%, 60% { transform: translateY(0); } 80% { transform: translateY(36px); } }
+
+/* Élection du Maire : la carte de l'élu vient au centre et grandit */
+.voyage.maire-voyage { width: 36cqw; --l: 36; }
+.maire-voyage .avatar { width: 100%; height: 100%; box-shadow: 0 8px 22px rgba(0,0,0,.5); animation: maire-grandit .9s cubic-bezier(.3, 1.4, .5, 1) 1.35s both; }
+@keyframes maire-grandit { from { transform: scale(1); } to { transform: scale(1.45); } }
+.decouverte .siege.vide .avatar { opacity: 0; }
+.election-maire.sans-anim .maire-voyage .avatar { animation: none; transform: scale(1.45); }
+.maire-voyage .avatar span { font-size: 22cqw; }
+.election-maire.sans-anim .maire-voyage { animation: none; }
+.election-maire.sans-anim .annonce-vote { animation: none; opacity: 1; }
+
+/* Œil de passage entre le jour et la nuit (neutre : ne dévoile aucun rôle) */
+.oeil.passage { position: fixed; top: 30vh; width: 210px; height: 122px; margin: 0 0 0 -105px; z-index: 30; }
+.oeil.passage.fixe .paupiere.haut, .oeil.passage.fixe .paupiere.bas { animation: none; }
+.oeil.passage.ouvert .clignement.haut, .oeil.passage.ouvert .clignement.bas { animation: none; }

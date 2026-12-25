@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.8.0';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.8.0';
-import { avatar } from './profils.js?v=0.8.0';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.8.1';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.8.1';
+import { avatar } from './profils.js?v=0.8.1';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -121,8 +121,8 @@ function ecranIntroOeil(vue, etape) {
   teinteOeil = vue.moi?.role === 'necromancien' ? 'necro' : vue.moi?.etat || 'sain';
   return `${placeOeil('intro', vue.moi?.etat)}
     <section class="ecran-nuit">
-      <p class="grand">Voici ton œil.</p>
-      <p class="note">Il prend les traits de ton personnage. Quand il se ferme, ferme les yeux toi aussi.</p>
+      <p class="grand">Cet œil te guide pendant la nuit.</p>
+      <p class="note">Ouvert, il t'indique que tu peux ouvrir les yeux ; fermé, garde-les fermés. Sa couleur te rappelle ton état.</p>
     </section>`;
 }
 
@@ -412,9 +412,34 @@ function ecranTranche(vue, etape) {
     </section>`;
 }
 
+// Élection du Maire (Ben, 25/12) : la carte de l'élu quitte sa place, vient au centre de la table
+// et grandit, puis le texte apparaît.
+function ecranMaire(vue, etape) {
+  const n = vue.joueurs.length;
+  const moi = vue.moi?.id ?? 0;
+  const elu = etape.maireElu;
+  const j = vue.joueurs[elu];
+  const pret = !!etape.debut;
+  const p = positionPlace(n, moi, elu);
+  const voyage = pret ? `<div class="voyage jeton maire-voyage" style="--x0n:${p.x.toFixed(2)};--y0n:${p.y.toFixed(2)};--t0n:${p.taille.toFixed(2)}">${avatar(j.nom, j.profil)}</div>` : '';
+  const table = tableRonde(n, moi, (i) => `
+    <div class="siege inactif ${pret && i === elu ? 'vide' : ''}">
+      ${avatar(vue.joueurs[i].nom, vue.joueurs[i].profil)}
+      <span class="nom-place">${i === moi ? 'Toi' : esc(vue.joueurs[i].nom)}</span>
+    </div>`, voyage);
+  return `
+    <section class="panneau centre election-maire" ${pret ? `data-anim="maire-${etape.id}"` : ''}>
+      <h2>Le Maire</h2>
+      <div class="decouverte">${table}</div>
+      ${pret ? `<p class="grand annonce-vote" style="--d:1.6s">${elu === moi ? 'Tu es' : `<strong>${esc(j.nom)}</strong> est`} ${elu === moi ? 'le Maire du village' : `${j.pronom === 'elle' ? 'la' : 'le'} Maire du village`}.</p>
+      ${etape.egaliteHasard ? '<p class="note annonce-vote" style="--d:2.2s">Égalité départagée au hasard.</p>' : ''}` : ''}
+    </section>`;
+}
+
 function ecranJour(vue, etape, selection, debut) {
   const moi = vue.moi;
   if (etape.type === 'depouillement' && etape.depouillement) return ecranDepouillement(vue, etape);
+  if (etape.type === 'maire' && etape.maireElu !== null) return ecranMaire(vue, etape);
   if (etape.type === 'revelation' && etape.revelation?.egalite) return ecranTranche(vue, etape);
   if (etape.type === 'revelation' && etape.revelation) {
     const r = etape.revelation;
@@ -433,7 +458,7 @@ function ecranJour(vue, etape, selection, debut) {
             ${r.jetonEtat ? `<img class="face recto" src="${jeton(r.jetonEtat)}" alt="" draggable="false">` : ''}
           </div></div>
         </div>
-        <p class="annonce-mort">C'était <strong>${esc(r.nomRole)}</strong>${etatTexte ? `, <strong>${etatTexte}</strong>` : ''}.</p>
+        ${r.sansAnnonce ? '' : `<p class="annonce-mort">C'était <strong>${esc(r.nomRole)}</strong>${etatTexte ? `, <strong>${etatTexte}</strong>` : ''}.</p>`}
         ${r.eclipse ? '<p class="annonce-mort eclipse">Une mystérieuse éclipse plonge le village dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien a transmis tous ses pouvoirs à sa Succube. La partie continue.</p>' : ''}
       </section>`;
   }
