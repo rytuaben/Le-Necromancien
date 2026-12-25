@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.7.6';
+import { ROLE_PAR_ID } from './roles.js?v=0.7.7';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -947,6 +947,12 @@ export function vueJeu(partie, token) {
   }
   if (e && e.type === 'nuit' && e.infectes && infecte) {
     vue.etape.ouvreLesYeux = true;
+    // Ben (25/12) : en partie avec bots, on voit à l'écran quels bots ont « ouvert les yeux »
+    // (les vrais joueurs, eux, se voient à table). Un Nécromancien bot les ouvre une fois sur deux.
+    if (e.necroBotOuvre === undefined) e.necroBotOuvre = Math.random() < 0.5;
+    const bots = vivants(partie).filter((x) => x.estBot && x.token !== token
+      && (x.role === 'necromancien' ? e.necroBotOuvre : x.etat === 'infecte'));
+    if (bots.length) vue.etape.botsYeuxOuverts = bots.map((x) => partie.joueurs.indexOf(x));
   }
   if (e && observateur && e.type === 'nuit' && e.role === 'necromancien') {
     const necro = vivantAvecRole(partie, 'necromancien');

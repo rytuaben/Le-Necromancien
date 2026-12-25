@@ -1,8 +1,8 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.7.6';
-import { avatar } from './profils.js?v=0.7.6';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.7.7';
+import { avatar } from './profils.js?v=0.7.7';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -40,7 +40,7 @@ export function tableRonde(n, moi, siege, centre = '') {
 
 // Choix d'un ou plusieurs joueurs, sur la table ronde. Les joueurs non sélectionnables restent
 // à leur place (grisés) pour que le cercle corresponde toujours à ce qu'on voit devant soi.
-function listeCibles(vue, ids, selection, max, actuel = null, verts = null, marque = null, centre = '') {
+function listeCibles(vue, ids, selection, max, actuel = null, verts = null, marque = null, centre = '', texteVert = 'infecté') {
   const moi = vue.moi?.id ?? 0;
   return tableRonde(vue.joueurs.length, moi, (id) => {
     const j = vue.joueurs[id];
@@ -48,7 +48,7 @@ function listeCibles(vue, ids, selection, max, actuel = null, verts = null, marq
     const etiquettes = `${j.estMaire ? '<span class="etiquette">maire</span>' : ''}${id === moi ? '<span class="etiquette">toi</span>' : ''}`;
     const contenu = `${visuel}<span class="nom-place">${esc(j.nom)}</span>${etiquettes}`;
     if (verts?.includes(id)) {
-      return `<div class="siege infecte">${contenu}<span class="etiquette">infecté</span></div>`;
+      return `<div class="siege infecte">${contenu}<span class="etiquette">${texteVert}</span></div>`;
     }
     if (!ids.includes(id)) {
       const bouclier = marque && marque.id === id ? `<img class="marque" src="${jeton(marque.jeton)}" alt=""><span class="etiquette">${esc(marque.texte)}</span>` : '';
@@ -192,6 +192,7 @@ function ecranNuitCorps(vue, etape, selection) {
         <p>À toi de voir : ouvre les yeux pour les découvrir, ou garde-les fermés pour cacher ton identité. Tu sais déjà qui est infecté : ils sont en vert quand tu choisis ta cible.</p>`
           : `<p class="grand">Ouvre les yeux : tu es infecté.</p>
         <p>Repère les autres infectés autour de la table, en silence.</p>`}
+        ${etape.botsYeuxOuverts ? `<p class="note">Bots qui ont les yeux ouverts :</p>${listeCibles(vue, [], { ids: [] }, 0, null, etape.botsYeuxOuverts, null, '', 'yeux ouverts')}` : ''}
       </section>`;
   }
   if (etape.observateur && etape.texte) {
