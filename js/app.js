@@ -1,13 +1,13 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.9.3';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.9.3';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.9.3';
-import * as H from './hote.js?v=0.9.3';
-import * as M from './moteur.js?v=0.9.3';
-import { choixBot } from './bots.js?v=0.9.3';
-import { sonMort } from './sons.js?v=0.9.3';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.9.3';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.9.3';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.9.3';
+import qrcode from '../vendor/qrcode.mjs?v=0.9.4';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.9.4';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.9.4';
+import * as H from './hote.js?v=0.9.4';
+import * as M from './moteur.js?v=0.9.4';
+import { choixBot } from './bots.js?v=0.9.4';
+import { sonMort } from './sons.js?v=0.9.4';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.9.4';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.9.4';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.9.4';
 
 const $app = document.getElementById('app');
 
@@ -688,7 +688,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.9.3';
+const VERSION = '0.9.4';
 
 function render() {
   let html;
@@ -1147,7 +1147,7 @@ const actions = {
       if (!bouton?.querySelector('.plein')) return envoyerAction(reponse);
       bouton.classList.add('utilisee');
       $app.querySelectorAll('[data-action="valider"], [data-action="rien"]').forEach((b) => { b.disabled = true; });
-      setTimeout(() => envoyerAction(reponse), 1900);
+      setTimeout(() => envoyerAction(reponse), 2600);
     }
     else if (selection.blanc && ['vote', 'departage'].includes(vue?.etape?.type)) envoyerAction({ cibles: [], blanc: true });
     else envoyerAction({ cibles: selection.ids });

@@ -621,3 +621,24 @@ button.carte-egalite { cursor: pointer; }
 /* Œil de passage : déjà ouvert au coucher (sans glissement des paupières), changement d'aspect rapide */
 .oeil.passage.fixe .paupiere, .oeil.passage.fixe svg { transition: none; }
 .oeil.passage .iris, .oeil.passage .blanc, .oeil.passage .pupille { transition: fill .3s ease, opacity .3s ease; }
+
+/* ---- Jetons v2 (Ben, 25/12) : jetons hexagonaux détourés, potions verticales qui basculent ---- */
+img[src*="jetons/"] { border-radius: 0 !important; box-shadow: none !important; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+.jetons img { width: 40px; height: 40px; object-fit: contain; }
+.jetons img[src*="potion-"] { width: auto; height: 40px; }
+.jetons img[src*="-usee"] { height: 24px; align-self: flex-end; }
+img.dos-jeton { background: none; border: none; object-fit: contain; }
+.voyage.jeton .face, .jeton-mort .face, .jeton-vote .face { box-shadow: none !important; }
+/* Potion : la fiole debout se vide, puis le jeton bascule de 90° et se couche */
+.potion-jeton { position: relative; display: block; width: 80px; min-width: 80px; height: 80px; min-height: 80px; flex: none; }
+.potion-jeton .bascule { position: absolute; left: 50%; top: 50%; width: 40px; height: 80px; margin: -40px 0 0 -20px; transform-origin: 50% 50%; }
+.potion-jeton .bascule img, .potion-jeton .couchee { position: absolute; width: 100% !important; height: 100% !important; object-fit: contain; }
+.potion-jeton .bascule img { inset: 0; }
+.potion-jeton .couchee { left: 0; top: 50%; height: 40px !important; margin-top: -20px; opacity: 0; }
+.potion-jeton.usee .bascule { display: none; }
+.potion-jeton.usee .couchee { opacity: 1; }
+.potion.utilisee .potion-jeton { animation: none; }
+.potion.utilisee .bascule { animation: potion-secoue 1.2s ease both, potion-bascule .6s cubic-bezier(.5, 0, .3, 1.3) 1.5s forwards, disparait .15s linear 2.08s forwards; }
+.potion.utilisee .plein { animation: potion-vide 1s cubic-bezier(.5, 0, .4, 1) .45s both; }
+.potion.utilisee .couchee { animation: apparait .15s linear 2.05s forwards; }
+@keyframes potion-bascule { from { transform: rotate(0); } to { transform: rotate(90deg); } }
