@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.7.7';
+import { ROLE_PAR_ID } from './roles.js?v=0.7.8';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -618,6 +618,13 @@ function etapeVote(partie, type) {
   };
 }
 
+// Rythme du résultat du vote (partagé avec l'écran) : chaque rang a la scène pour lui PAS_RANG secondes,
+// du 3e au 1er ; la carte du condamné se retourne T_RETOURNE_APRES secondes après l'arrivée du 1er.
+export const PAS_RANG = 3.6;
+export const T_RETOURNE_APRES = 5.6;
+export const debutRangDepouillement = (n, r) => 0.3 + (n - 1 - r) * PAS_RANG;
+export const debutPremier = (n) => debutRangDepouillement(n, 0);
+
 function clotureVote(partie, e) {
   const jeu = partie.jeu;
   const compte = {};
@@ -655,7 +662,7 @@ function clotureVote(partie, e) {
     type: 'depouillement', acteurs: [], classement, blancs, blancGagne,
     // Ben : aucun vote n'est anonyme, chacun voit qui a voté contre qui.
     votes: Object.entries(e.reponses).map(([votant, cible]) => ({ votant, cible })),
-    duree: 13000, voix: 'Voici le résultat du vote.',
+    duree: Math.round((debutPremier(classement.length) + 5) * 1000), voix: 'Voici le résultat du vote.',
   } : null;
   if (!enTete.length) {
     annoncer(partie, 'Personne n’a reçu de vote : personne n’est condamné aujourd’hui.');
@@ -826,8 +833,8 @@ function suivante(partie) {
     if (jeu.file[0]?.type === 'revelation') {
       const rev = jeu.file.shift();
       item.mort = rev;
-      item.duree += rev.eclipse ? 16000 : 9000;
-      item.voixPlus = { texte: rev.voix, delai: 9800 };
+      item.duree += rev.eclipse ? 12000 : 6000;
+      item.voixPlus = { texte: rev.voix, delai: Math.round((debutPremier(item.classement.length) + T_RETOURNE_APRES) * 1000) };
     }
   }
   jeu.courant = nouvelleEtape(jeu, item);

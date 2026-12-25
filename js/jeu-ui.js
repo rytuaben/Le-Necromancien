@@ -1,8 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.7.7';
-import { avatar } from './profils.js?v=0.7.7';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.7.8';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.7.8';
+import { avatar } from './profils.js?v=0.7.8';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -268,9 +269,8 @@ function listeVillage(vue, { rolesBots = null } = {}) {
 // Pour le 1er, les cartes des votants (et celle du Corbeau) foncent sur la sienne, la frappent, puis
 // s'alignent dessous. S'il est condamné, les autres glissent vers le bas et disparaissent, ses votants
 // descendent, sa carte grandit puis se retourne et son état apparaît. Aucun vote n'est anonyme.
-const DEBUT_RANG = [4.2, 2.2, 0.3]; // 1er, 2e, 3e (secondes)
-const T_FIN = 8.6; // les autres s'effacent
-const T_RETOURNE = 9.8; // la carte du condamné se retourne
+// Ben (25/12) : une seule scène. Le 3e arrive au centre, prend son temps, puis se réduit et se range
+// dans un coin pour laisser la place au 2e ; rebelote, puis le 1er arrive.
 const accordEtat = (etat, elle) => (etat === 'infecte' ? `infecté${elle ? 'e' : ''}` : etat === 'folie' ? 'en folie' : `sain${elle ? 'e' : ''}`);
 function ecranDepouillement(vue, etape) {
   const d = etape.depouillement;
@@ -281,9 +281,17 @@ function ecranDepouillement(vue, etape) {
   const mort = d.mort && d.classement[0] && d.mort.joueur === d.classement[0].joueur ? d.mort : null;
   const titres = ['Le plus de votes', 'Deuxième', 'Troisième'];
   const parLigne = 5;
+  const n = d.classement.length;
+  const t1 = debutPremier(n);
+  const T_FIN = t1 + 4.4; // les autres s'effacent
+  const T_RETOURNE = t1 + T_RETOURNE_APRES; // la carte du condamné se retourne
+  const lignesPremier = Math.max(1, Math.ceil(((d.classement[0]?.votants.length || 0) + (d.classement[0]?.corbeau ? 1 : 0)) / parLigne));
+  const hautPremier = 190 + lignesPremier * 64;
+  // Les rangs réduits se rangent juste sous le 1er ; s'il est condamné, ils s'effacent et il prend leur place.
+  const hauteur = hautPremier + (n > 1 || mort ? 150 : 0);
   const blocs = d.classement.map((c, r) => {
     const j = c.blanc ? { nom: 'Vote blanc' } : vue.joueurs[c.joueur];
-    const debutRang = DEBUT_RANG[r] ?? 0;
+    const debutRang = debutRangDepouillement(n, r);
     const premier = r === 0;
     // Le Corbeau vote comme une carte anonyme à son image.
     const entrees = [...c.votants.map((id) => ({ id })), ...(c.corbeau ? [{ corbeau: true }] : [])];
@@ -309,7 +317,7 @@ function ecranDepouillement(vue, etape) {
         </div>${mort.jetonEtat ? `<div class="jeton-vote"><div class="retournement"><div class="face dos-jeton">?</div><img class="face recto" src="${jeton(mort.jetonEtat)}" alt=""></div></div>` : ''}</div>`
       : c.blanc ? '<div class="carte-blanche">Vote<br>blanc</div>' : avatar(j.nom, j.profil);
     return `
-      <div class="rang ${premier ? 'premier' : 'part'} ${premier && mort ? 'condamne' : ''}" style="--d:${debutRang}s;--fin:${T_FIN}s">
+      <div class="rang ${premier ? 'premier' : 'part'} ${premier && mort ? 'condamne' : ''}" style="--d:${debutRang}s;--fin:${T_FIN.toFixed(2)}s;--p:${(debutRang + PAS_RANG - 0.4).toFixed(2)}s;--dx:${r === 1 ? 26 : -26}%;--dy:${hautPremier + 6}px">
         <p class="titre-rang">${titres[r]} · ${c.total} vote${c.total > 1 ? 's' : ''}</p>
         <div class="vote-cible ${coup ? 'frappee' : ''}" style="${coup}">${carte}${c.blanc ? '' : `<span class="nom-vote">${c.joueur === moi ? 'Toi' : esc(j.nom)}</span>`}</div>
         <p class="vote-par">${entrees.length ? 'voté par' : 'voté par personne'}</p>
@@ -327,15 +335,15 @@ function ecranDepouillement(vue, etape) {
   }
   const nomDe = (id) => (id === moi ? 'toi' : esc(vue.joueurs[id].nom));
   const lignesAutres = [...groupes].map(([cle, ids]) => `<li class="${cle === moi ? 'contre-moi' : ''}"><strong>${cle === 'blanc' ? 'Vote blanc' : cle === moi ? 'Contre toi' : esc(vue.joueurs[cle].nom)}</strong> : ${ids.map(nomDe).join(', ')}</li>`).join('');
-  const tAutres = mort ? 12.2 : 6.6;
+  const tAutres = mort ? t1 + 8 : t1 + 3.4;
   const jm = mort ? vue.joueurs[mort.joueur] : null;
   return `
-    <section class="panneau centre depouillement ${mort ? 'avec-mort' : ''}" data-anim="depouillement-${etape.id}">
+    <section class="panneau centre depouillement ${mort ? 'avec-mort' : ''}" data-anim="depouillement-${etape.id}" style="--t1:${t1.toFixed(2)}s">
       <h2>Le résultat du vote</h2>
-      ${blocs}
-      ${mort ? `<p class="annonce-vote" style="--d:${T_RETOURNE + 1.5}s">C'était <strong>${esc(mort.nomRole)}</strong>${mort.etat ? `, <strong>${accordEtat(mort.etat, jm?.pronom === 'elle')}</strong>` : ''}.</p>` : ''}
-      ${mort?.eclipse ? `<p class="annonce-vote eclipse" style="--d:${T_RETOURNE + 3}s">Une mystérieuse éclipse plonge le village dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien a transmis tous ses pouvoirs à sa Succube. La partie continue.</p>` : ''}
-      ${d.blancGagne ? `<p class="grand annonce-vote" style="--d:6.4s">Le vote blanc l’emporte : personne n’est condamné.</p>` : ''}
+      <div class="scene-vote" style="height:${hauteur}px">${blocs}</div>
+      ${mort ? `<p class="annonce-vote" style="--d:${(T_RETOURNE + 1.5).toFixed(2)}s">C'était <strong>${esc(mort.nomRole)}</strong>${mort.etat ? `, <strong>${accordEtat(mort.etat, jm?.pronom === 'elle')}</strong>` : ''}.</p>` : ''}
+      ${mort?.eclipse ? `<p class="annonce-vote eclipse" style="--d:${(T_RETOURNE + 3).toFixed(2)}s">Une mystérieuse éclipse plonge le village dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien a transmis tous ses pouvoirs à sa Succube. La partie continue.</p>` : ''}
+      ${d.blancGagne ? `<p class="grand annonce-vote" style="--d:${(t1 + 2).toFixed(2)}s">Le vote blanc l’emporte : personne n’est condamné.</p>` : ''}
       ${lignesAutres ? `<div class="autres-votes" style="--d:${tAutres}s"><p class="titre-rang">Autres votes</p><ul>${lignesAutres}</ul></div>` : ''}
     </section>`;
 }
