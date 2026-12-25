@@ -1,13 +1,13 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.8.2';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.8.2';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.8.2';
-import * as H from './hote.js?v=0.8.2';
-import * as M from './moteur.js?v=0.8.2';
-import { choixBot } from './bots.js?v=0.8.2';
-import { sonMort } from './sons.js?v=0.8.2';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.8.2';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.8.2';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.8.2';
+import qrcode from '../vendor/qrcode.mjs?v=0.8.3';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, PROFILS_COMPO, totalComposition } from './roles.js?v=0.8.3';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.8.3';
+import * as H from './hote.js?v=0.8.3';
+import * as M from './moteur.js?v=0.8.3';
+import { choixBot } from './bots.js?v=0.8.3';
+import { sonMort } from './sons.js?v=0.8.3';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.8.3';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.8.3';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.8.3';
 
 const $app = document.getElementById('app');
 
@@ -597,7 +597,12 @@ function vueHote() {
     </section>
     <section class="panneau">
       <h2>Cartes en jeu <span class="compteur ${total === p.joueurs.length ? 'ok' : ''}">${total} / ${p.joueurs.length}</span></h2>
-      <button class="btn secondaire" data-action="proposer">Proposer une composition pour ${p.joueurs.length} joueurs</button>
+      <p class="note">Composition proposée pour ${p.joueurs.length} joueurs :</p>
+      <div class="profils-compo">
+        ${PROFILS_COMPO.map((pr) => `<button class="mini-btn ${ui.profilCompo === pr.id ? 'actif' : ''}" data-action="proposer" data-profil="${pr.id}">${esc(pr.nom)}</button>`).join('')}
+        <button class="mini-btn ${ui.profilCompo === 'aleatoire' ? 'actif' : ''}" data-action="composition-aleatoire">🎲 Aléatoire</button>
+      </div>
+      ${ui.profilCompo ? `<p class="note">${esc(ui.profilCompo === 'aleatoire' ? 'Une sélection au hasard, mais jouable : toujours un rôle d’enquête, pas trop de rôles qui infectent.' : PROFILS_COMPO.find((x) => x.id === ui.profilCompo)?.description || '')}</p>` : ''}
       <ul class="roles">
         ${ROLES.map((r) => {
           const n = p.composition[r.id] || 0;
@@ -670,7 +675,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.8.2';
+const VERSION = '0.8.3';
 
 function render() {
   let html;
@@ -812,6 +817,12 @@ let $oeil = null;
 let transitionAmbiance = 0;
 let finTransition = null;
 let finRendort = null;
+// Recalcule la composition quand le nombre de joueurs change, avec le dernier profil choisi.
+function recomposer(p) {
+  if (ui.profilCompo === 'aleatoire') return compositionAleatoire(p.joueurs.length);
+  return compositionProposee(p.joueurs.length, ui.profilCompo || 'equilibre');
+}
+
 let introJouee = null;
 // Ben (25/12) : au lever du jour, un œil neutre (qui ne dévoile aucun rôle) s'ouvre puis s'efface
 // pour laisser la place à l'écran ; à la tombée de la nuit, l'inverse : il apparaît ouvert et se ferme.
@@ -1055,19 +1066,19 @@ const actions = {
     const p = ui.partie;
     const reels = p.joueurs.filter((j) => !j.estBot).length;
     H.fixerBots(p, el.checked ? Math.max(reels + 1, H.MIN_JOUEURS_CONSEILLE + 2) : 0);
-    p.composition = compositionProposee(p.joueurs.length);
+    p.composition = recomposer(p);
     diffuser();
   },
   'bots-plus'() {
     H.fixerBots(ui.partie, ui.partie.joueurs.length + 1);
-    ui.partie.composition = compositionProposee(ui.partie.joueurs.length);
+    ui.partie.composition = recomposer(ui.partie);
     diffuser();
   },
   'bots-moins'() {
     const p = ui.partie;
     const reels = p.joueurs.filter((j) => !j.estBot).length;
     H.fixerBots(p, Math.max(reels + 1, p.joueurs.length - 1));
-    p.composition = compositionProposee(p.joueurs.length);
+    p.composition = recomposer(p);
     diffuser();
   },
   'voir-bot'(el) {
@@ -1162,8 +1173,14 @@ const actions = {
     H.changerComposition(ui.partie, el.dataset.role, -1);
     diffuser();
   },
-  proposer() {
-    ui.partie.composition = compositionProposee(ui.partie.joueurs.length);
+  proposer(el) {
+    ui.profilCompo = el?.dataset?.profil || 'equilibre';
+    ui.partie.composition = compositionProposee(ui.partie.joueurs.length, ui.profilCompo);
+    diffuser();
+  },
+  'composition-aleatoire'() {
+    ui.profilCompo = 'aleatoire';
+    ui.partie.composition = compositionAleatoire(ui.partie.joueurs.length, ui.partie.composition);
     diffuser();
   },
   distribuer() {

@@ -609,3 +609,8 @@ button.carte-egalite { cursor: pointer; }
 .oeil.passage { position: fixed; top: 30vh; width: 210px; height: 122px; margin: 0 0 0 -105px; z-index: 30; }
 .oeil.passage.fixe .paupiere.haut, .oeil.passage.fixe .paupiere.bas { animation: none; }
 .oeil.passage.ouvert .clignement.haut, .oeil.passage.ouvert .clignement.bas { animation: none; }
+
+/* Profils de composition */
+.profils-compo { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.mini-btn { font: inherit; font-size: .9rem; padding: 7px 11px; border-radius: 999px; border: 2px solid #000; background: #ffd9b4; color: #1a1208; cursor: pointer; }
+.mini-btn.actif { background: #d8965a; font-weight: 600; }
