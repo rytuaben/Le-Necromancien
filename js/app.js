@@ -1,13 +1,13 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.7.8';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.8';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.8';
-import * as H from './hote.js?v=0.7.8';
-import * as M from './moteur.js?v=0.7.8';
-import { choixBot } from './bots.js?v=0.7.8';
-import { sonMort } from './sons.js?v=0.7.8';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.8';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.8';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.7.8';
+import qrcode from '../vendor/qrcode.mjs?v=0.7.9';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, totalComposition } from './roles.js?v=0.7.9';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.7.9';
+import * as H from './hote.js?v=0.7.9';
+import * as M from './moteur.js?v=0.7.9';
+import { choixBot } from './bots.js?v=0.7.9';
+import { sonMort } from './sons.js?v=0.7.9';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.7.9';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.7.9';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.7.9';
 
 const $app = document.getElementById('app');
 
@@ -670,7 +670,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.7.8';
+const VERSION = '0.7.9';
 
 function render() {
   let html;
@@ -760,6 +760,14 @@ function glasSiJeMeurs() {
     moi = v?.moi; etape = v?.etape;
   }
   if (!moi) return;
+  // Choisi par le Maire : le glas sonne quand sa carte se retourne.
+  if (etape?.type === 'revelation' && etape.revelation?.egalite && etape.revelation.joueur === moi.id) {
+    if (!mortSonnee && etape.debut) {
+      mortSonnee = true;
+      setTimeout(sonMort, 2900);
+    }
+    return;
+  }
   // Condamné au vote : le glas sonne quand sa carte se retourne, à la fin de l'animation du vote.
   if (etape?.type === 'depouillement' && etape.depouillement?.mort?.joueur === moi.id) {
     if (!mortSonnee && etape.debut) {

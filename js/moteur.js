@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.7.8';
+import { ROLE_PAR_ID } from './roles.js?v=0.7.9';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -167,6 +167,12 @@ function etapeDeNuit(partie, cle, options = {}) {
     };
   }
   if (cle === 'infectes') {
+    // Les infectés se voient : chacun sait qui sont les autres (le Nécromancien peut rester caché).
+    const infectesVivants = vivants(partie).filter((x) => x.etat === 'infecte');
+    for (const x of infectesVivants) {
+      x.savoir = x.savoir || {};
+      for (const y of infectesVivants) if (y !== x && y.role !== 'necromancien') x.savoir[y.token] = { ...(x.savoir[y.token] || {}), etat: 'infecte' };
+    }
     // Réveil à table : l'app attend pendant qu'ils se découvrent. L'Ermite n'en fait pas partie.
     if (options.encore) {
       return { ...base, voix: 'Les infectés se réveillent à nouveau. Le Nécromancien peut ouvrir les yeux, ou les garder fermés.', acteurs: [], factice: false, duree: 8000, infectes: true };
@@ -359,12 +365,31 @@ export function repondre(partie, token, reponse = {}) {
   if (e.type === 'departage' || e.type === 'emporte' || e.type === 'succession') {
     if (choix.length !== 1 || !e.cibles.includes(choix[0])) return { ok: false, raison: 'Choisis un joueur.' };
     e.reponses[token] = choix[0];
-    if (e.type === 'departage') condamner(partie, choix[0]);
-    else if (e.type === 'emporte') {
+    if (e.type === 'departage') {
+      condamner(partie, choix[0]);
+      // Ben (25/12) : la carte choisie par le Maire grandit, les autres s'éloignent, puis elle se retourne.
+      if (jeu.file[0]?.type === 'execution') {
+        jeu.file.shift();
+        executer(partie, false);
+        if (jeu.file[0]?.type === 'revelation') {
+          const rev = jeu.file.shift();
+          jeu.file.unshift({ ...rev, egalite: [...e.cibles], titre: 'Le Maire a tranché', voix: 'Le Maire a tranché.', voixPlus: { texte: rev.voix, delai: 2400 }, duree: rev.duree + 2500 });
+        }
+      }
+    } else if (e.type === 'emporte') {
       const x = j(partie, choix[0]);
+      const fan = j(partie, token);
       mourir(partie, x, 'emporte', token);
-      annoncer(partie, `${j(partie, token).nom} emporte ${x.nom} dans la tombe.`);
+      annoncer(partie, `${fan.nom} emporte ${x.nom} dans la tombe.`);
+      const eclipse = jeu.eclipse;
       apresMorts(partie, [{ token: choix[0], cause: 'emporte' }]);
+      // Ben (25/12) : c'est encore le jour, la mort est annoncée tout de suite.
+      const etat = jeu.reglages.revelerEtatALaMort ? x.etat : null;
+      const succube = eclipse ? partie.joueurs.find((y) => y.vivant && y.role === 'necromancien') : null;
+      x.revele = true;
+      jeu.file.unshift({ type: 'revelation', joueur: x.token, carte: carteDe(x), etat, nomRole: nomRole(x), duree: succube ? 16000 : 9000, eclipse: !!succube,
+        titre: 'Emporté dans la tombe', phrase: `${fan.nom} emporte ${x.nom} dans la tombe.`,
+        voix: `${fan.nom} emporte ${x.nom} dans la tombe. C'était ${nomRole(x)}${etat ? `, ${motEtat(x, etat)}.` : '.'}${succube ? ` ${TEXTE_ECLIPSE}` : ''}` });
     } else if (e.type === 'succession') {
       jeu.maire = choix[0];
       annoncer(partie, `${j(partie, choix[0]).nom} est ${estElle(j(partie, choix[0])) ? 'la nouvelle' : 'le nouveau'} Maire.`);
@@ -462,6 +487,11 @@ function appliquerNuit(partie, e, token, choix) {
 function montrerResultat(partie, e, token, texte, role, etat, cible = null) {
   const x = j(partie, token);
   x.infos.push({ nuit: partie.jeu.nuit, texte });
+  // Ce que le joueur sait désormais (sert aux bots pour jouer de façon cohérente).
+  if (cible) {
+    x.savoir = x.savoir || {};
+    x.savoir[cible] = { ...(x.savoir[cible] || {}), ...(role ? { role } : {}), ...(etat ? { etat } : {}) };
+  }
   partie.jeu.courant = nouvelleEtape(partie.jeu, {
     type: 'resultat', role: e.role, acteurs: [token], texte, carte: role, jeton: etat ? `etat-${etat}` : null, voixFin: e.voixFin, cible,
   });
@@ -857,6 +887,7 @@ export function vueJeu(partie, token) {
   const mortsCaches = new Set(pendantLaNuit ? (jeu.ctx?.morts || []).map((m) => m.token) : []);
   // Le condamné reste « vivant » à l'écran tant que sa carte n'est pas retournée.
   if (e && e.type === 'depouillement' && e.mort) mortsCaches.add(e.mort.joueur);
+  if (e && e.type === 'revelation' && e.egalite) mortsCaches.add(e.joueur);
   const vivantVu = (x) => x.vivant || mortsCaches.has(x.token);
   const vue = {
     nuit: jeu.nuit,
@@ -897,6 +928,7 @@ export function vueJeu(partie, token) {
       vainqueur: e.vainqueur || null,
       commentNecro: e.commentNecro || null,
       blancPossible: !!e.blancPossible,
+      egalite: e.type === 'departage' ? (e.cibles || []).map((t) => partie.joueurs.findIndex((x) => x.token === t)) : null,
       compte: e.compte || null,
       depouillement: e.type === 'depouillement' ? {
         votes: (e.votes || []).map((v) => ({ votant: partie.joueurs.findIndex((x) => x.token === v.votant), cible: v.cible ? partie.joueurs.findIndex((x) => x.token === v.cible) : null })),
@@ -921,6 +953,9 @@ export function vueJeu(partie, token) {
       revelation: e.type === 'revelation' ? {
         joueur: partie.joueurs.findIndex((x) => x.token === e.joueur),
         nom: j(partie, e.joueur)?.nom,
+        titre: e.titre || null,
+        phrase: e.phrase || null,
+        egalite: e.egalite ? e.egalite.map((t) => partie.joueurs.findIndex((x) => x.token === t)) : null,
         carte: e.carte,
         nomRole: e.nomRole,
         etat: e.etat,
