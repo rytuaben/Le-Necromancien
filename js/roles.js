@@ -103,7 +103,7 @@ const PRIORITE = [
 
 // Profils de composition (Ben, 25/12) : chaque profil range les rôles spéciaux par ordre d'ajout.
 export const PROFILS_COMPO = [
-  { id: 'equilibre', nom: 'Équilibré', description: 'Un peu de tout : enquête, potions, protections.', ordre: PRIORITE, villageoisPar: 5 },
+  { id: 'equilibre', nom: 'Équilibré', description: 'Réglé par simulation pour que le village et le Nécromancien aient autant de chances de gagner.', ordre: PRIORITE, villageoisPar: 5 },
   { id: 'debutant', nom: 'Découverte', description: 'Peu de rôles, faciles à comprendre. Idéal pour une première partie.',
     ordre: ['necromancien', 'tavernier', 'aveugle', 'garde', 'sorciere', 'corbeau'], villageoisPar: 3 },
   { id: 'enquete', nom: 'Enquête', description: "Beaucoup d'informations pour le village : le Nécromancien doit bien se cacher.",
@@ -112,12 +112,31 @@ export const PROFILS_COMPO = [
     ordre: ['necromancien', 'sorciere', 'savant-fou', 'fanatique', 'ermite', 'fille-de-joie', 'servante', 'tavernier', 'corbeau', 'aveugle', 'garde'], villageoisPar: 8 },
 ];
 
+// Ben (25/12) : compositions « Équilibré » réglées par simulation (milliers de parties de bots)
+// pour approcher 50 % de victoires du village à chaque nombre de joueurs.
+export const EQUILIBRE_SIMULE = {
+  6: {"necromancien": 1, "aveugle": 1, "garde": 1, "savant-fou": 1, "sorciere": 1, "tavernier": 1},
+  7: {"necromancien": 1, "aveugle": 1, "fanatique": 1, "garde": 1, "savant-fou": 1, "sorciere": 1, "tavernier": 1},
+  8: {"necromancien": 1, "aveugle": 1, "ermite": 1, "garde": 1, "sorciere": 1, "tavernier": 1, "fanatique": 1, "villageois": 1},
+  9: {"necromancien": 1, "aveugle": 1, "ermite": 1, "savant-fou": 1, "sorciere": 1, "garde": 1, "corbeau": 1, "tavernier": 1, "villageois": 1},
+  10: {"necromancien": 1, "tavernier": 1, "ermite": 1, "corbeau": 1, "fanatique": 1, "servante": 1, "sorciere": 1, "savant-fou": 1, "villageois": 2},
+  11: {"necromancien": 1, "aveugle": 1, "ermite": 1, "fanatique": 1, "savant-fou": 1, "servante": 1, "sorciere": 1, "corbeau": 1, "tavernier": 1, "villageois": 2},
+  12: {"necromancien": 1, "ermite": 1, "tavernier": 1, "servante": 1, "garde": 1, "corbeau": 1, "savant-fou": 1, "aveugle": 1, "sorciere": 1, "fanatique": 1, "villageois": 2},
+  13: {"necromancien": 1, "ermite": 1, "tavernier": 1, "servante": 1, "garde": 1, "corbeau": 1, "savant-fou": 1, "aveugle": 1, "sorciere": 1, "fanatique": 1, "villageois": 3},
+  14: {"necromancien": 1, "ermite": 1, "tavernier": 1, "servante": 1, "garde": 1, "corbeau": 1, "savant-fou": 1, "aveugle": 1, "sorciere": 1, "fanatique": 1, "villageois": 4},
+  15: {"necromancien": 1, "ermite": 1, "tavernier": 1, "servante": 1, "garde": 1, "corbeau": 1, "savant-fou": 1, "aveugle": 1, "sorciere": 1, "fanatique": 1, "villageois": 5},
+  16: {"necromancien": 1, "ermite": 1, "tavernier": 1, "servante": 1, "garde": 1, "corbeau": 1, "savant-fou": 1, "aveugle": 1, "sorciere": 1, "fanatique": 1, "villageois": 6},
+  17: {"necromancien": 1, "ermite": 1, "tavernier": 1, "servante": 1, "garde": 1, "corbeau": 1, "savant-fou": 1, "aveugle": 1, "sorciere": 1, "fanatique": 1, "villageois": 7},
+  18: {"necromancien": 1, "ermite": 1, "tavernier": 1, "servante": 1, "garde": 1, "corbeau": 1, "savant-fou": 1, "aveugle": 1, "sorciere": 1, "fanatique": 1, "villageois": 8},
+};
+
 // Composition proposée pour `n` joueurs selon un profil : un Simple Villageois pour `villageoisPar` joueurs,
 // les autres places prises par les rôles spéciaux du profil, dans l'ordre.
 export function compositionProposee(n, profil = 'equilibre') {
   const pr = PROFILS_COMPO.find((x) => x.id === profil) || PROFILS_COMPO[0];
   const compo = {};
   if (n <= 0) return compo;
+  if (pr.id === 'equilibre' && EQUILIBRE_SIMULE[n]) return { ...EQUILIBRE_SIMULE[n] };
   const villageois = Math.floor(n / pr.villageoisPar);
   // Ben (25/12) : l'Ermite est d'office là à partir de 8 joueurs ; en dessous, seulement en Chaos.
   let ordre = pr.ordre.filter((id) => id !== 'ermite' || pr.id === 'chaos' || n >= 8);
@@ -135,6 +154,23 @@ export function compositionProposee(n, profil = 'equilibre') {
 export function variationProfil(n, profil, precedente = null, aleatoire = Math.random) {
   const pr = PROFILS_COMPO.find((x) => x.id === profil) || PROFILS_COMPO[0];
   const base = compositionProposee(n, pr.id);
+  if (pr.id === 'equilibre' && EQUILIBRE_SIMULE[n]) {
+    // Variante de la composition simulée : un rôle échangé contre un autre (ou un Simple Villageois).
+    const garder = ['necromancien', 'ermite', 'tavernier', 'aveugle'];
+    const presents = Object.keys(base).filter((id) => id !== 'villageois' && !garder.includes(id));
+    const absents = PRIORITE.filter((id) => !base[id] && id !== 'fille-de-joie' && (id !== 'ermite' || n >= 8));
+    for (let essai = 0; essai < 20; essai++) {
+      const c = { ...base };
+      const sort = presents[Math.floor(aleatoire() * presents.length)];
+      const entre = aleatoire() < 0.25 || !absents.length ? 'villageois' : absents[Math.floor(aleatoire() * absents.length)];
+      if (!sort) break;
+      delete c[sort];
+      c[entre] = (c[entre] || 0) + 1;
+      const sig = (x) => Object.entries(x).sort().join(',');
+      if (!precedente || sig(c) !== sig(precedente)) return c;
+    }
+    return base;
+  }
   const signature = (c) => Object.entries(c).filter(([, v]) => v).sort().map(([k, v]) => k + v).join(',');
   const avant = precedente ? signature(precedente) : signature(base);
   const chaos = pr.id === 'chaos';
