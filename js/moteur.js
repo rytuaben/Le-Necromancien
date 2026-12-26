@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.11.1';
+import { ROLE_PAR_ID } from './roles.js?v=0.11.2';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -648,7 +648,7 @@ function apresMorts(partie, morts) {
       if (x.etat === 'sain') jeu.fanatiquesEnAttente.push(x.token);
       else {
         const cibles = vivants(partie).map((y) => y.token);
-        if (cibles.length) urgentes.push({ type: 'emporte', acteurs: [x.token], cibles, voix: [parole('Le Fanatique n’a pas dit son dernier mot.', `${x.nom} était le Fanatique.`), `${estElle(x) ? 'Elle emporte quelqu’un avec elle' : 'Il emporte quelqu’un avec lui'} dans la tombe.`], consigne: 'Choisis le joueur que tu emportes dans la tombe.' });
+        if (cibles.length) urgentes.push({ type: 'emporte', acteurs: [x.token], cibles, voix: [parole('Le Fanatique n’a pas dit son dernier mot.', `${x.nom} était le Fanatique. ${estElle(x) ? 'Elle emporte quelqu’un avec elle' : 'Il emporte quelqu’un avec lui'} dans la tombe.`)], consigne: 'Choisis le joueur que tu emportes dans la tombe.' });
       }
     }
     if (jeu.maire === x.token) {
@@ -793,7 +793,7 @@ function condamner(partie, token) {
   jeu.condamne = token;
   const suite = [];
   if (servante && servante.token !== token) {
-    suite.push({ type: 'servante', acteurs: [servante.token], cibles: [], duree: 10000, voix: [parole('Le village a rendu son verdict.', `${x.nom} est condamné${fem(x)}.`), 'Avant que sa carte soit retournée, la Servante peut se dévoiler pour prendre sa place.'], consigne: `Veux-tu te dévoiler et reprendre le rôle de ${x.nom} ?`, optionnel: true });
+    suite.push({ type: 'servante', acteurs: [servante.token], cibles: [], duree: 10000, voix: 'Avant que sa carte soit retournée, la Servante peut se dévoiler pour prendre sa place.', consigne: `Veux-tu te dévoiler et reprendre le rôle de ${x.nom} ?`, optionnel: true });
   }
   suite.push({ type: 'execution' });
   jeu.file.unshift(...suite);
