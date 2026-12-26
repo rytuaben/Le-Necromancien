@@ -1,1 +1,134 @@
-{ "fichiers": {} }
+{
+ "fichiers": {
+  "01": [
+   "voix/01.mp3",
+   "voix/01a.mp3"
+  ],
+  "02": "voix/02.mp3",
+  "03": "voix/03.mp3",
+  "04": "voix/04.mp3",
+  "05": "voix/05.mp3",
+  "06": "voix/06.mp3",
+  "07": [
+   "voix/07.mp3",
+   "voix/07a.mp3",
+   "voix/07b.mp3",
+   "voix/07c.mp3"
+  ],
+  "09": "voix/09.mp3",
+  "11": "voix/11.mp3",
+  "12": [
+   "voix/12.mp3",
+   "voix/12a.mp3",
+   "voix/12b.mp3",
+   "voix/12c.mp3"
+  ],
+  "13": [
+   "voix/13.mp3",
+   "voix/13a.mp3",
+   "voix/13b.mp3",
+   "voix/13c.mp3"
+  ],
+  "14": [
+   "voix/14.mp3",
+   "voix/14a.mp3",
+   "voix/14b.mp3",
+   "voix/14c.mp3",
+   "voix/14d.mp3"
+  ],
+  "15": [
+   "voix/15.mp3",
+   "voix/15a.mp3",
+   "voix/15b.mp3"
+  ],
+  "16": [
+   "voix/16.mp3",
+   "voix/16a.mp3"
+  ],
+  "17": "voix/17.mp3",
+  "18": "voix/18.mp3",
+  "19": "voix/19.mp3",
+  "20": [
+   "voix/20.mp3",
+   "voix/20a.mp3"
+  ],
+  "21": "voix/21.mp3",
+  "22": [
+   "voix/22.mp3",
+   "voix/22a.mp3"
+  ],
+  "23": "voix/23.mp3",
+  "24": "voix/24.mp3",
+  "25": "voix/25.mp3",
+  "26": "voix/26.mp3",
+  "27": "voix/27.mp3",
+  "28": "voix/28.mp3",
+  "29": "voix/29.mp3",
+  "30": "voix/30.mp3",
+  "31": "voix/31.mp3",
+  "32": "voix/32.mp3",
+  "33": "voix/33.mp3",
+  "34": "voix/34.mp3",
+  "35": "voix/35.mp3",
+  "36": "voix/36.mp3",
+  "37": "voix/37.mp3",
+  "39": "voix/39.mp3",
+  "40": "voix/40.mp3",
+  "43": "voix/43.mp3",
+  "45": "voix/45.mp3",
+  "46": "voix/46.mp3",
+  "47": "voix/47.mp3",
+  "49": "voix/49.mp3",
+  "50": "voix/50.mp3",
+  "51": "voix/51.mp3",
+  "52": "voix/52.mp3",
+  "53": "voix/53.mp3",
+  "54": "voix/54.mp3",
+  "55": "voix/55.mp3",
+  "56": "voix/56.mp3",
+  "57": "voix/57.mp3",
+  "58": "voix/58.mp3",
+  "59": "voix/59.mp3",
+  "60": "voix/60.mp3",
+  "61": "voix/61.mp3",
+  "62": "voix/62.mp3",
+  "63": "voix/63.mp3",
+  "64": "voix/64.mp3",
+  "65": "voix/65.mp3",
+  "66": "voix/66.mp3",
+  "67": "voix/67.mp3",
+  "68": "voix/68.mp3",
+  "69": "voix/69.mp3",
+  "70": "voix/70.mp3",
+  "71": "voix/71.mp3",
+  "72": [
+   "voix/72.mp3",
+   "voix/72a.mp3",
+   "voix/72b.mp3"
+  ],
+  "73": [
+   "voix/73.mp3",
+   "voix/73b.mp3",
+   "voix/73c.mp3"
+  ],
+  "74": "voix/74.mp3"
+ },
+ "sons": {
+  "aveugle-suite": "voix/aveugle-suite.mp3",
+  "corbeau-suite": "voix/corbeau-suite.mp3",
+  "ermite-1": "voix/ermite-1.mp3",
+  "ermite-2": "voix/ermite-2.mp3",
+  "infectes-1": "voix/infectes-1.mp3",
+  "infectes-bis-1": "voix/infectes-bis-1.mp3",
+  "lever-mort": "voix/lever-mort.mp3",
+  "matin-1": "voix/matin-1.mp3",
+  "necromancien-succube": "voix/necromancien-succube.mp3",
+  "savant-fou-suite": "voix/savant-fou-suite.mp3",
+  "servante-devoilee": "voix/servante-devoilee.mp3",
+  "sorciere-suite": "voix/sorciere-suite.mp3",
+  "tavernier-suite": "voix/tavernier-suite.mp3",
+  "vote-120": "voix/vote-120.mp3",
+  "vote-30": "voix/vote-30.mp3",
+  "vote-60": "voix/vote-60.mp3"
+ }
+}
