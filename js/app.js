@@ -9,6 +9,7 @@ import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.0';
 import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.11.0';
 import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.0';
 import { activerJouets } from './jouets.js?v=0.11.0';
+import { installerLivret, majLivret } from './livret.js?v=0.11.0';
 
 const $app = document.getElementById('app');
 
@@ -707,6 +708,7 @@ function render() {
   figerAnimations();
   ambiance();
   glasSiJeMeurs();
+  majLivret();
 }
 
 // Ben : quand l'ordre des places change, les cartes glissent jusqu'à leur nouvelle place
@@ -1383,3 +1385,11 @@ if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschang
 
 // Objets qui réagissent au doigt (cartes, jetons, avatars, œil) : pur plaisir, aucun effet sur la partie.
 activerJouets($app, () => $oeil);
+
+// Livret des règles : avant la partie, pendant la journée, et à tout moment pour les morts.
+installerLivret(() => {
+  const entete = $app.querySelector('.entete-jeu');
+  if (!entete || entete.classList.contains('jour')) return true;
+  const moi = vueCourante()?.moi;
+  return !!moi && !moi.vivant;
+});
