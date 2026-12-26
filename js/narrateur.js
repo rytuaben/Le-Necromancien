@@ -1,7 +1,7 @@
 // Voix du narrateur, jouée par le téléphone de l'hôte : enregistrements de Ben, sinon synthèse vocale.
 
-import { PHRASES, normaliser } from './phrases.js?v=0.11.2';
-import { contexte } from './sons.js?v=0.11.2';
+import { PHRASES, normaliser } from './phrases.js?v=0.11.3';
+import { contexte } from './sons.js?v=0.11.3';
 
 let voix = null;
 let actif = true;
@@ -12,22 +12,30 @@ export function voixFrancaises() {
   return speechSynthesis.getVoices().filter((v) => v.lang && v.lang.toLowerCase().startsWith('fr'));
 }
 
+// La voix enregistrée de Ben est le choix par défaut ; une voix de synthèse la remplace entièrement.
+export const VOIX_BEN = 'ben';
+const CLE_VOIX = 'necro-voix-narrateur';
+function choixRetenu() {
+  try { return localStorage.getItem(CLE_VOIX) || VOIX_BEN; } catch { return VOIX_BEN; }
+}
+let voixChoisie = choixRetenu();
+const voixDeBen = () => voixChoisie === VOIX_BEN || !voixFrancaises().some((v) => v.name === voixChoisie);
+
 export function voixActuelle() {
-  return voix?.name || null;
+  return voixDeBen() ? VOIX_BEN : voixChoisie;
 }
 
 // L'hôte choisit sa voix ; le choix est retenu sur ce téléphone.
 export function choisirVoixParNom(nom) {
-  try { localStorage.setItem('necro-voix', nom); } catch { /* navigation privée */ }
+  voixChoisie = nom;
+  try { localStorage.setItem(CLE_VOIX, nom); } catch { /* navigation privée */ }
   voix = choisirVoix();
 }
 
 function choisirVoix() {
   if (!('speechSynthesis' in window)) return null;
   const toutes = speechSynthesis.getVoices();
-  let prefere = null;
-  try { prefere = localStorage.getItem('necro-voix'); } catch { /* rien */ }
-  const choisie = prefere && toutes.find((v) => v.name === prefere);
+  const choisie = toutes.find((v) => v.name === voixChoisie);
   if (choisie) return choisie;
   return (
     toutes.find((v) => v.lang === 'fr-BE') ||
@@ -43,7 +51,7 @@ if ('speechSynthesis' in window) {
 }
 
 export function narrateurDisponible() {
-  return 'speechSynthesis' in window;
+  return 'speechSynthesis' in window || !!(window.AudioContext || window.webkitAudioContext);
 }
 
 export function activerNarrateur(oui) {
@@ -59,7 +67,7 @@ export function narrateurActif() {
 export function debloquerVoix() {
   contexte();
   prechargerVoix();
-  if (!narrateurDisponible()) return;
+  if (!('speechSynthesis' in window)) return;
   const u = new SpeechSynthesisUtterance(' ');
   u.volume = 0;
   speechSynthesis.speak(u);
@@ -68,7 +76,7 @@ export function debloquerVoix() {
 // Synthèse vocale du navigateur.
 function direSynthese(texte) {
   return new Promise((resolve) => {
-    if (!texte || !narrateurActif()) {
+    if (!texte || !narrateurActif() || !('speechSynthesis' in window)) {
       resolve();
       return;
     }
@@ -146,7 +154,7 @@ async function jouer(url, numero) {
 }
 
 const auHasard = (urls) => (urls ? urls[Math.floor(Math.random() * urls.length)] : null);
-const enregistrementDe = (texte) => auHasard(enregistrements.get(normaliser(texte)));
+const enregistrementDe = (texte) => (voixDeBen() ? auHasard(enregistrements.get(normaliser(texte))) : null);
 
 // Découpe un texte en morceaux { texte, url } : les phrases enregistrées par Ben, le reste en synthèse vocale.
 function decouper(texte) {
@@ -172,7 +180,7 @@ async function direMaintenant(paroles, numero) {
   await manifeste;
   const morceaux = [paroles].flat().filter(Boolean).flatMap((p) => {
     if (typeof p === 'string') return decouper(p);
-    const propre = p.son && auHasard(sons.get(p.son));
+    const propre = p.son && voixDeBen() && auHasard(sons.get(p.son));
     // `avant` : phrase habituelle dont ce son est la suite.
     if (propre) return [...(p.avant ? decouper(p.avant) : []), { texte: p.sinon || '', url: propre }];
     if (!p.dire) return [];
@@ -218,5 +226,5 @@ export function taire() {
   generation++;
   file = Promise.resolve();
   if (sourceCourante) { try { sourceCourante.stop(); } catch { /* déjà fini */ } sourceCourante = null; }
-  if (narrateurDisponible()) speechSynthesis.cancel();
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
 }

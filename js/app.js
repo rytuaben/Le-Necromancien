@@ -1,15 +1,15 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.11.2';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.2';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.2';
-import * as H from './hote.js?v=0.11.2';
-import * as M from './moteur.js?v=0.11.2';
-import { choixBot } from './bots.js?v=0.11.2';
-import { sonMort } from './sons.js?v=0.11.2';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.2';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom } from './narrateur.js?v=0.11.2';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.2';
-import { activerJouets } from './jouets.js?v=0.11.2';
-import { installerLivret, majLivret } from './livret.js?v=0.11.2';
+import qrcode from '../vendor/qrcode.mjs?v=0.11.3';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.3';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.3';
+import * as H from './hote.js?v=0.11.3';
+import * as M from './moteur.js?v=0.11.3';
+import { choixBot } from './bots.js?v=0.11.3';
+import { sonMort } from './sons.js?v=0.11.3';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.3';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.3';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.3';
+import { activerJouets } from './jouets.js?v=0.11.3';
+import { installerLivret, majLivret } from './livret.js?v=0.11.3';
 
 const $app = document.getElementById('app');
 
@@ -280,9 +280,8 @@ function piloter() {
 // Choix de la voix du narrateur parmi les voix françaises de l'appareil.
 function choixVoix() {
   const liste = voixFrancaises();
-  if (!liste.length) return '<p class="note">Aucune voix française sur cet appareil : le narrateur sera muet.</p>';
   const actuelle = voixActuelle();
-  const options = liste.map((v) => `<option value="${esc(v.name)}" ${v.name === actuelle ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})${v.localService ? '' : ' · en ligne'}</option>`).join('');
+  const options = `<option value="${VOIX_BEN}" ${actuelle === VOIX_BEN ? 'selected' : ''}>Benjamin (voix enregistrée)</option>` + liste.map((v) => `<option value="${esc(v.name)}" ${v.name === actuelle ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})${v.localService ? '' : ' · en ligne'}</option>`).join('');
   return `
         <div class="ligne choix-voix">
           <label for="voix-narrateur">Voix du narrateur</label>
@@ -693,7 +692,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.11.2';
+const VERSION = '0.11.3';
 
 function render() {
   let html;
@@ -1064,10 +1063,12 @@ const actions = {
   },
   'choisir-voix'(el) {
     choisirVoixParNom(el.value);
+    taire();
     debloquerVoix();
     dire('Le village s’endort. Le Nécromancien se réveille.');
   },
   'tester-voix'() {
+    taire();
     debloquerVoix();
     dire('Le village s’endort. Le Nécromancien se réveille.');
   },
