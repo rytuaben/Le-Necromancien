@@ -1,15 +1,15 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.11.6';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.6';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.6';
-import * as H from './hote.js?v=0.11.6';
-import * as M from './moteur.js?v=0.11.6';
-import { choixBot } from './bots.js?v=0.11.6';
-import { sonMort } from './sons.js?v=0.11.6';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.6';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.6';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.6';
-import { activerJouets } from './jouets.js?v=0.11.6';
-import { installerLivret, majLivret } from './livret.js?v=0.11.6';
+import qrcode from '../vendor/qrcode.mjs?v=0.11.7';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.7';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.7';
+import * as H from './hote.js?v=0.11.7';
+import * as M from './moteur.js?v=0.11.7';
+import { choixBot } from './bots.js?v=0.11.7';
+import { sonMort } from './sons.js?v=0.11.7';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.7';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.7';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.7';
+import { activerJouets } from './jouets.js?v=0.11.7';
+import { installerLivret, majLivret } from './livret.js?v=0.11.7';
 
 const $app = document.getElementById('app');
 
@@ -697,7 +697,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.11.6';
+const VERSION = '0.11.7';
 
 function render() {
   let html;
@@ -987,7 +987,7 @@ function figerAnimations() {
     }
     const ecoule = maintenant - debut;
     if (ecoule > 30000) { el.classList.add('sans-anim'); continue; }
-    for (const a of el.getAnimations({ subtree: true })) a.currentTime = ecoule;
+    for (const a of el.getAnimations({ subtree: true })) if (a instanceof CSSAnimation) a.currentTime = ecoule; // pas les jouets (js/jouets.js)
   }
 }
 
