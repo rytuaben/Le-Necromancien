@@ -54,10 +54,22 @@ function lacher(e) {
   ], { duration: 650, easing: 'ease-out' });
 }
 
-// Jeton touché (Ben, 26/12) : il ne se retourne jamais. Il se soulève de 1 ou 2 cm, retombe à plat sur
+// Un jeton face cachée (ou pas encore révélé) ne tourne jamais : son tour montrerait l'autre face.
+function faceVisible(el) {
+  if (el.matches('img')) return true;
+  if (el.matches('.cache, .jeton-mort:not(.revele)')) return false;
+  const r = el.querySelector('.retournement');
+  return !!r && r.getAnimations().every((a) => !/^(retourne|tour)/.test(a.animationName || '') || a.playState === 'finished');
+}
+
+// Jeton touché (Ben, 26/12) : il se soulève de 1 ou 2 cm, retombe à plat sur
 // la table, claque d'un bord sur l'autre, et reste posé un peu à côté, un peu tourné.
 const poses = new WeakMap(); // où chaque jeton s'est posé après sa dernière chute
 function chuter(el) {
+  // De temps en temps, un jeton déjà face visible saute plus haut et fait un tour sur lui-même.
+  const tour = faceVisible(el) && Math.random() < 1 / 3;
+  const duree = tour ? 900 : 620;
+  const saut = tour ? 1.8 : 0.75;
   const de = poses.get(el) || { x: 0, y: 0, z: 0, a: null };
   // Le décalage reste petit et borné : le jeton ne s'éloigne jamais de sa place.
   const loin = (ancien, max, pas) => { const v = ancien + hasard(pas * 0.5, pas) * (Math.random() < 0.5 ? -1 : 1); return Math.abs(v) > max ? ancien - Math.sign(ancien) * hasard(pas * 0.5, pas) : v; };
@@ -74,13 +86,17 @@ function chuter(el) {
   de.a?.cancel();
   const a = anim(el, [
     pose(0, 0, 0, 0, 'cubic-bezier(.2,.7,.4,1)'),
-    pose(0.4, 0.75, 10, 0.21, 'cubic-bezier(.6,0,.9,.5)'),
+    pose(0.4, saut, 10, 0.21, 'cubic-bezier(.6,0,.9,.5)'),
     pose(0.7, 0, 6, 0.37, 'ease-out'), // un bord touche
     pose(0.9, 0.12, -20, 0.55, 'ease-in'), // l'autre bord se soulève : le temps fort de la vidéo de Ben
     pose(1, 0, 4, 0.75, 'ease-in-out'),
     pose(1, 0, -3, 0.87, 'ease-in-out'),
     pose(1, 0, 0, 1),
-  ], { duration: 620, fill: 'forwards' });
+  ], { duration: duree, fill: 'forwards' });
+  if (tour) {
+    const sens = Math.random() < 0.5 ? -1 : 1;
+    anim(el.querySelector('.retournement') || el, [{ transform: 'rotateY(0)' }, { transform: `rotateY(${360 * sens}deg)` }], { duration: duree * 0.42, easing: 'cubic-bezier(.3,.3,.6,1)' });
+  }
   poses.set(el, { ...vers, a });
 }
 
