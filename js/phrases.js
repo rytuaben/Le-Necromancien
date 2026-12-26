@@ -44,14 +44,11 @@ export const PHRASES = [
   ['38', 'Le Nécromancien et sa Succube se rendorment.'],
   ['39', 'Voici le résultat du vote.'],
   ['40', 'Le Maire a tranché.'],
-  ['41', 'Il emporte quelqu’un avec lui dans la tombe.'],
-  ['42', 'Elle emporte quelqu’un avec elle dans la tombe.'],
   // Annonces en morceaux (Ben, 26/12) : l'action (sans prénom), puis le rôle de la victime, puis son état.
   ['43', 'Il a décapité quelqu’un.'], // un seul fichier de Ben pour 43 et 44, joué après 28 ou 29
   ['45', 'Cette nuit, quelqu’un a été empoisonné.'],
   ['46', 'Cette nuit, quelqu’un est mort d’une overdose.'],
   ['47', 'L’Ermite est mort d’épuisement.'],
-  ['48', 'Le village a rendu son verdict.'],
   ['49', 'Le village a éliminé l’un des siens.'],
   ['50', 'Le Fanatique n’a pas dit son dernier mot.'],
   ['51', 'Le Fanatique a choisi sa victime.'],
