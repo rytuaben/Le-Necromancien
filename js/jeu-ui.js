@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.5';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.5';
-import { avatar } from './profils.js?v=0.11.5';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.6';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.6';
+import { avatar } from './profils.js?v=0.11.6';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -29,23 +29,8 @@ export function positionPlace(n, moi, i) {
   return { x: 50 + rayon * Math.cos(angle), y: 50 + rayon * Math.sin(angle), taille };
 }
 
-// Le Corbeau, dessiné en aplats comme sur sa carte. Ailes ouvertes pendant le vol, repliées une fois posé.
-const CORBEAU = `<svg class="oiseau" viewBox="0 0 120 100" aria-hidden="true">
-  <g class="contour" stroke="#ffd9b4" stroke-width="7" stroke-linejoin="round" fill="#ffd9b4"><path d="M118 72 88 46 62 32 48 14 26 16 20 27 2 36 21 41 30 62 48 80 74 80 92 68z"/></g>
-  <path d="M56 78v14M50 93h12M68 78v14M62 93h12" stroke="#777" stroke-width="4" fill="none"/>
-  <path d="M84 48 118 72 92 70 78 66z" fill="#1c1b1a"/>
-  <path d="M46 34 66 34 92 50 92 68 74 80 48 80 30 62 28 42z" fill="#2a2827"/>
-  <path d="M26 16 48 14 62 32 48 46 28 44 20 32z" fill="#403d3a"/>
-  <path d="M21 25 2 36 22 35z" fill="#c9c9c9"/><path d="M22 35 2 36 23 42z" fill="#7b7b7b"/>
-  <circle cx="35" cy="28" r="5.5" fill="#000"/><path d="M35 23.500 36.200 26.800 39.500 28 36.200 29.200 35 32.500 33.800 29.200 30.500 28 33.800 26.800z" fill="#c01818"/>
-  <path class="aile-pliee" d="M50 42 74 44 104 68 74 70 56 60z" fill="#4b4743"/>
-  <path class="aile-vol" d="M48 48 58 8 78 -14 108 -22 100 0 104 10 90 20 88 32 74 52z" fill="#4b4743" stroke="#ffd9b4" stroke-width="2.500" stroke-linejoin="round"/>
-</svg>`;
-// `arrive` : il vole depuis le coin de la table jusqu'à sa cible, dont la place est à (x, y) en %.
-function marqueCorbeau(arrive = null) {
-  const depart = arrive ? ` style="--dx:${(104 - arrive.x).toFixed(1)}cqw;--dy:${(-6 - arrive.y).toFixed(1)}cqw"` : '';
-  return `<span class="corbeau-pose"${depart} role="img" aria-label="Le Corbeau : un vote de plus">${CORBEAU}</span><span class="voix-corbeau">+1</span>`;
-}
+// Jeton du Corbeau (Ben, 26/12) : posé sur la place du joueur qui a un vote de plus.
+const marqueCorbeau = () => `<img class="jeton-corbeau" src="${jeton('corbeau')}" alt="Jeton du Corbeau : un vote de plus" draggable="false">`;
 
 export function tableRonde(n, moi, siege, centre = '') {
   if (!n) return '';
@@ -329,7 +314,7 @@ export function listeVillage(vue, { rolesBots = null } = {}) {
       : j.carteRevelee && !enSursis
       ? `<span class="visuel-place"><img src="${imageRole(j.carteRevelee)}" alt="" draggable="false">${jet ? jeton3D(jet, 'jeton-place', { delai: 0.4 }) : ''}</span>`
       : vue.corbeau === id
-        ? `<span class="visuel-place corbeau-arrive" data-anim="corbeau-jour-${vue.jour}">${avatar(j.nom, j.profil)}${jeton3D(null, 'jeton-place')}${marqueCorbeau(positionPlace(vue.joueurs.length, moi, id))}</span>`
+        ? `<span class="visuel-place corbeau-arrive" data-anim="corbeau-jour-${vue.jour}">${avatar(j.nom, j.profil)}${jeton3D(null, 'jeton-place')}${marqueCorbeau()}</span>`
         : `<span class="visuel-place">${avatar(j.nom, j.profil)}${jeton3D(null, 'jeton-place')}</span>`;
     const role = j.roleRevele && !enSursis ? `${j.roleRevele}${etat ? ` · ${etat === 'infecte' ? 'infecté' : etat === 'folie' ? 'folie' : 'sain'}` : ''}` : (rolesBots?.[j.id] || '');
     return `<div class="siege village-place ${j.vivant || enSursis ? '' : 'mort'}" ${meurt ? `data-anim="mort-village-${id}" style="--t:${attente.toFixed(2)}s"` : ''}>${visuel}<span class="nom-place">${esc(j.nom)}</span>${j.estMaire ? '<span class="etiquette">maire</span>' : ''}${id === moi ? '<span class="etiquette">toi</span>' : ''}${role ? `<span class="role-place ${j.roleRevele ? '' : 'bot'}">${esc(role)}</span>` : ''}</div>`;
