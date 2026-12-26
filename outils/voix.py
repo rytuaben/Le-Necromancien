@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 SPECIAUX = {
+    '01a': 'nuit-1',
     '02 mort pendant la nuit': 'lever-mort',
     'annonce des résultats 1re nuit': 'vote-resultat-1',
     'résultats des votes': 'vote-ecoule',

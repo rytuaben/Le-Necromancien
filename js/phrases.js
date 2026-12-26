@@ -80,6 +80,7 @@ export const PHRASES = [
 // Enregistrements de Ben propres à un moment du jeu. Sans fichier, la phrase numérotée habituelle est
 // dite à la place, ou rien si le son n'a pas d'équivalent.
 export const SONS = {
+  'nuit-1': 'Première tombée de la nuit (à la place de 01)',
   'lever-mort': 'Lever du jour quand quelqu’un est mort (à la place de 02)',
   'vote-resultat-1': 'Résultat du premier vote du village (à la place de 39)',
   'vote-ecoule': 'Résultat du vote quand le minuteur est arrivé au bout (en alternance avec 39)',

@@ -1,9 +1,6 @@
 {
  "fichiers": {
-  "01": [
-   "voix/01.mp3",
-   "voix/01a.mp3"
-  ],
+  "01": "voix/01.mp3",
   "02": "voix/02.mp3",
   "03": "voix/03.mp3",
   "04": "voix/04.mp3",
@@ -134,6 +131,7 @@
   "necromancien-dodo": "voix/necromancien-dodo.mp3",
   "necromancien-fille": "voix/necromancien-fille.mp3",
   "necromancien-succube": "voix/necromancien-succube.mp3",
+  "nuit-1": "voix/nuit-1.mp3",
   "savant-fou-suite": "voix/savant-fou-suite.mp3",
   "sorciere-suite": "voix/sorciere-suite.mp3",
   "tavernier-suite": "voix/tavernier-suite.mp3",
