@@ -773,31 +773,10 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 .livret-classe { font-size: .8rem; color: var(--doux); }
 .livret-role p { margin: 4px 0 0; font-size: .9rem; }
 
-/* Marque du Corbeau (Ben, 26/12) : l'oiseau vole jusqu'à la place de sa cible, s'y pose et ajoute un vote. */
-.table-ronde .place:has(.corbeau-pose) { z-index: 3; }
-.corbeau-pose { position: absolute; left: -30%; top: -40%; width: 84%; aspect-ratio: 1.2; z-index: 2; pointer-events: none; }
-.corbeau-pose .oiseau { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
-.oiseau .aile-vol { opacity: 0; transform-origin: 60px 48px; }
-.voix-corbeau { position: absolute; right: -16%; top: -14%; z-index: 2; min-width: 1.5em; padding: 1px 3px; box-sizing: border-box; border-radius: 99px; border: 2px solid #000; background: #a51c1c; color: #ffd9b4; font-size: clamp(9px, 3cqw, 13px); font-weight: 700; line-height: 1.3; text-align: center; pointer-events: none; }
-.corbeau-arrive .corbeau-pose { animation: corbeau-vol 2.2s cubic-bezier(.3,.1,.3,1) .4s both; }
-.corbeau-arrive .aile-vol { animation: corbeau-aile .28s ease-in-out .4s 8 alternate both, corbeau-aile-fin .2s linear 2.5s both; }
-.corbeau-arrive .aile-pliee { animation: corbeau-pliee .2s linear 2.5s both; }
-.corbeau-arrive .avatar { animation: corbeau-choc .5s ease-out 2.5s; }
-.corbeau-arrive .voix-corbeau { animation: corbeau-vote .5s cubic-bezier(.3,.7,.3,1.4) 3.6s both; }
-@keyframes corbeau-vol {
-  0% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(3); }
-  12% { opacity: 1; }
-  70% { transform: translate(calc(var(--dx) * .12), calc(var(--dy) * .12 + 2cqw)) scale(2.3); }
-  94% { transform: translate(0, 6%) scale(1); }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes corbeau-aile { from { transform: scaleY(1); } to { transform: scaleY(-.55); } }
-@keyframes corbeau-aile-fin { from { opacity: 1; } to { opacity: 0; } }
-@keyframes corbeau-pliee { from { opacity: 0; } to { opacity: 1; } }
-@keyframes corbeau-choc { 0%, 100% { transform: none; } 25% { transform: translateY(7%) rotate(-4deg); } 60% { transform: translateY(-2%) rotate(3deg); } }
-@keyframes corbeau-vote { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: none; } }
-.corbeau-arrive.sans-anim .corbeau-pose, .corbeau-arrive.sans-anim .aile-vol, .corbeau-arrive.sans-anim .aile-pliee, .corbeau-arrive.sans-anim .avatar, .corbeau-arrive.sans-anim .voix-corbeau { animation: none; }
-@media (prefers-reduced-motion: reduce) { .corbeau-arrive .corbeau-pose, .corbeau-arrive .aile-vol, .corbeau-arrive .aile-pliee, .corbeau-arrive .avatar, .corbeau-arrive .voix-corbeau { animation: none; } }
+/* Jeton du Corbeau (Ben, 26/12) : il se dépose simplement sur la place de sa cible. */
+.table-ronde .place:has(.jeton-corbeau) { z-index: 3; }
+.siege .jeton-corbeau { position: absolute; left: -14%; top: -14%; width: 52%; height: auto; aspect-ratio: 1; object-fit: contain; rotate: -6deg; z-index: 2; pointer-events: none; }
+.corbeau-arrive .jeton-corbeau { animation: pose-jeton .5s cubic-bezier(.3,.7,.4,1) .4s both; }
 
 /* Mort d'un joueur (Ben, 26/12), à partir de --t : la place garde son avatar, puis montre la carte ;
    le jeton va du verso à l'état en vie, puis fait un tour sur lui-même et devient le jeton mort. */

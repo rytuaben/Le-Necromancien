@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.11.5';
+import { ROLE_PAR_ID } from './roles.js?v=0.11.6';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -631,7 +631,7 @@ function preparerMatin(partie) {
   }
   if (jeu.corbeauCible && j(partie, jeu.corbeauCible)?.vivant) {
     const texte = `Le Corbeau s'est posé sur la maison de ${j(partie, jeu.corbeauCible).nom} : un vote de plus contre ${estElle(j(partie, jeu.corbeauCible)) ? 'elle' : 'lui'} aujourd'hui.`;
-    // `signal` : l'oiseau s'envole à l'écran quand le narrateur commence cette phrase.
+    // `signal` : le jeton du Corbeau se dépose à l'écran quand le narrateur commence cette phrase.
     annoncer(partie, texte, { ...parole('Le Corbeau s’est posé sur une maison du village : un vote de plus contre son habitant aujourd’hui.', texte), signal: 'corbeau' });
   }
   apresMorts(partie, ctx.morts);
