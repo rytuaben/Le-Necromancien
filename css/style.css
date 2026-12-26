@@ -748,3 +748,27 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 .tranche .jeton-vote .devient-mort { animation: devient-visible .05s linear 6.3s forwards; }
 .depouillement.sans-anim .jeton-vote .devient-mort, .tranche.sans-anim .jeton-vote .devient-mort { animation: none; opacity: 1; }
 .retournement:has(.cote) .recto.devient-mort { transform: rotateY(180deg) translateZ(calc(4.25cqw + .4px)); }
+/* Livret des règles et des rôles */
+.bouton-livret { position: fixed; top: 10px; right: 10px; z-index: 40; width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--bord); background: var(--panneau); color: var(--texte); font-size: 1.3rem; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.bouton-livret[hidden] { display: none; }
+.livret { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.6); display: none; align-items: flex-start; justify-content: center; padding: 16px 10px; overflow-y: auto; }
+.livret.ouvert { display: flex; animation: apparait .25s ease both; }
+.livret-panneau { width: 100%; max-width: 560px; background: var(--panneau); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 14px 18px 22px; color: var(--texte); line-height: 1.45; }
+.livret-tete { display: flex; align-items: center; justify-content: space-between; }
+.livret-tete h2 { margin: 0; }
+.livret-fermer { background: none; border: none; color: var(--doux); font-size: 1.4rem; cursor: pointer; padding: 4px 8px; }
+.livret-onglets { display: flex; gap: 8px; margin: 10px 0 6px; }
+.livret-onglets button { flex: 1; font: inherit; padding: 8px; border-radius: 10px; border: 2px solid var(--bord); background: var(--fond); color: var(--doux); cursor: pointer; }
+.livret-onglets button.actif { border-color: var(--parchemin); color: var(--texte); }
+.livret-corps h3 { color: var(--parchemin); margin: 18px 0 6px; font-size: 1.05rem; }
+.livret-corps p, .livret-corps li { font-size: .95rem; }
+.livret-corps ul { padding-left: 20px; margin: 6px 0; }
+.livret-etats { display: flex; flex-direction: column; gap: 6px; }
+.livret-etats span { display: block; font-size: .95rem; }
+.livret-etats img { width: 28px; height: 28px; vertical-align: middle; margin-right: 6px; }
+.livret-role { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--bord); }
+.livret-role:last-child { border-bottom: none; }
+.livret-role img { width: 72px; height: 72px; border-radius: 10%; flex: none; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.livret-role strong { display: block; }
+.livret-classe { font-size: .8rem; color: var(--doux); }
+.livret-role p { margin: 4px 0 0; font-size: .9rem; }
