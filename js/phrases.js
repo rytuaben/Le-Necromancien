@@ -47,8 +47,7 @@ export const PHRASES = [
   ['41', 'Il emporte quelqu’un avec lui dans la tombe.'],
   ['42', 'Elle emporte quelqu’un avec elle dans la tombe.'],
   // Annonces en morceaux (Ben, 26/12) : l'action (sans prénom), puis le rôle de la victime, puis son état.
-  ['43', 'Cette nuit, vous avez entendu des cris de douleur qui ont résonné dans toute la vallée : l’Ermite est descendu au village et a décapité quelqu’un.'],
-  ['44', 'L’Ermite est redescendu au village et a décapité quelqu’un.'],
+  ['43', 'Il a décapité quelqu’un.'], // un seul fichier de Ben pour 43 et 44, joué après 28 ou 29
   ['45', 'Cette nuit, quelqu’un a été empoisonné.'],
   ['46', 'Cette nuit, quelqu’un est mort d’une overdose.'],
   ['47', 'L’Ermite est mort d’épuisement.'],
@@ -80,6 +79,27 @@ export const PHRASES = [
   ['73', 'Cette personne était infectée.'],
   ['74', 'Cette personne était en folie.'],
 ];
+
+// Enregistrements de Ben propres à un moment du jeu. Sans fichier, la phrase numérotée habituelle est
+// dite à la place, ou rien si le son n'a pas d'équivalent.
+export const SONS = {
+  'lever-mort': 'Lever du jour quand quelqu’un est mort (à la place de 02)',
+  'matin-1': 'Avant les annonces du premier matin',
+  'ermite-1': 'Réveil de l’Ermite, première nuit de folie (à la place de 10)',
+  'ermite-2': 'Réveil de l’Ermite, deuxième nuit de folie (à la place de 10)',
+  'infectes-1': 'Premier réveil des infectés (à la place de 14)',
+  'infectes-bis-1': 'Second réveil des infectés, première nuit (à la place de 15)',
+  'necromancien-succube': 'Après 07 quand la Succube se réveille aussi (à la place de 08)',
+  'tavernier-suite': 'Après 17, premier réveil',
+  'sorciere-suite': 'Après 19, premier réveil',
+  'savant-fou-suite': 'Après 21, premier réveil',
+  'corbeau-suite': 'Après 23, premier réveil',
+  'aveugle-suite': 'Après 25, premier réveil',
+  'servante-devoilee': 'Après 52',
+  'vote-120': 'Vote : il reste 2 minutes',
+  'vote-60': 'Vote : il reste 1 minute',
+  'vote-30': 'Vote : il reste 30 secondes',
+};
 
 // Comparaison tolérante (apostrophes, ponctuation, majuscules).
 export function normaliser(texte) {

@@ -90,12 +90,15 @@ function direSynthese(texte) {
 // ---------- Voix enregistrée (celle de Ben) ----------
 // voix/voix.json liste les phrases enregistrées : { "fichiers": { "01": "voix/01.mp3", ... } }.
 // Une phrase peut avoir plusieurs versions, tirées au hasard : { "45": ["voix/45.mp3", "voix/45b.mp3"] }.
+// Les sons propres à un moment du jeu (voir SONS dans phrases.js) sont sous "sons" : { "vote-60": "voix/vote-60.mp3" }.
 const enregistrements = new Map(); // phrase normalisée -> liste d'url
+const sons = new Map(); // clé de SONS -> liste d'url
 let urlIntro = null; // discours d'introduction de Ben : { "intro": "voix/intro.mp3" }
 const manifeste = fetch('voix/voix.json', { cache: 'no-cache' })
   .then((r) => (r.ok ? r.json() : null))
   .then((m) => {
     if (m && m.intro) urlIntro = m.intro;
+    for (const [cle, urls] of Object.entries(m?.sons || {})) sons.set(cle, [urls].flat());
     if (!m || !m.fichiers) return;
     for (const [num, texte] of PHRASES) {
       const urls = [m.fichiers[num]].flat().filter(Boolean);
@@ -117,7 +120,7 @@ function charger(url) {
   return tampons.get(url);
 }
 function prechargerVoix() {
-  manifeste.then(() => { for (const urls of enregistrements.values()) urls.forEach(charger); });
+  manifeste.then(() => { for (const urls of [...enregistrements.values(), ...sons.values()]) urls.forEach(charger); });
 }
 
 let sourceCourante = null;
@@ -142,10 +145,8 @@ async function jouer(url, numero) {
   });
 }
 
-function enregistrementDe(texte) {
-  const urls = enregistrements.get(normaliser(texte));
-  return urls ? urls[Math.floor(Math.random() * urls.length)] : null;
-}
+const auHasard = (urls) => (urls ? urls[Math.floor(Math.random() * urls.length)] : null);
+const enregistrementDe = (texte) => auHasard(enregistrements.get(normaliser(texte)));
 
 // Découpe un texte en morceaux { texte, url } : les phrases enregistrées par Ben, le reste en synthèse vocale.
 function decouper(texte) {
@@ -171,6 +172,10 @@ async function direMaintenant(paroles, numero) {
   await manifeste;
   const morceaux = [paroles].flat().filter(Boolean).flatMap((p) => {
     if (typeof p === 'string') return decouper(p);
+    const propre = p.son && auHasard(sons.get(p.son));
+    // `avant` : phrase habituelle dont ce son est la suite.
+    if (propre) return [...(p.avant ? decouper(p.avant) : []), { texte: p.sinon || '', url: propre }];
+    if (!p.dire) return [];
     const url = enregistrementDe(p.dire);
     return url ? [{ texte: p.sinon, url }] : decouper(p.sinon);
   });
@@ -183,7 +188,7 @@ async function direMaintenant(paroles, numero) {
     if (!m.url) { attente.push(m.texte); continue; }
     await viderAttente();
     if (numero !== generation) return;
-    if (!(await jouer(m.url, numero))) attente.push(m.texte);
+    if (!(await jouer(m.url, numero)) && m.texte) attente.push(m.texte);
   }
   if (numero === generation) await viderAttente();
 }

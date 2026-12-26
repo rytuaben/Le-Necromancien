@@ -138,7 +138,7 @@ function commencerNuit(partie) {
   // Ben : l'Aveugle, puis le Corbeau en tout dernier.
   if (compo.has('aveugle')) plan.push({ cle: 'aveugle' });
   if (compo.has('corbeau')) plan.push({ cle: 'corbeau' });
-  plan.push({ type: 'voix', texte: 'Le jour se lève sur le village.', duree: 3000 });
+  plan.push({ type: 'voix', texte: 'Le jour se lève sur le village.', lever: true, duree: 3000 });
   plan.push({ type: 'matin' });
   jeu.file = plan;
   suivante(partie);
@@ -148,6 +148,10 @@ function commencerNuit(partie) {
 function etapeDeNuit(partie, cle, options = {}) {
   const jeu = partie.jeu;
   const base = { type: 'nuit', role: cle, voix: voixRole(cle, 'reveil'), voixFin: voixRole(cle, 'dodo') };
+  // Ben (26/12) : au premier réveil de certains rôles, le narrateur explique ce qu'ils font.
+  const premiere = !jeu.reveils?.[cle];
+  const appeler = (etape) => { jeu.reveils = { ...(jeu.reveils || {}), [cle]: true }; return etape; };
+  if (premiere && ['tavernier', 'sorciere', 'savant-fou', 'corbeau', 'aveugle'].includes(cle)) base.voix = [base.voix, sonSeul(`${cle}-suite`)];
   const pause = () => ({ ...base, acteurs: [], factice: true, duree: 5000 + Math.floor(Math.random() * 4000) });
   const autres = (acteur) => vivants(partie).filter((x) => x.token !== acteur.token).map((x) => x.token);
   const tous = () => vivants(partie).map((x) => x.token);
@@ -190,13 +194,14 @@ function etapeDeNuit(partie, cle, options = {}) {
     if (necroBot && necroBotOuvre) for (const x of infectesVivants) if (x !== necroBot) x.savoir[necroBot.token] = { ...(x.savoir[necroBot.token] || {}), etat: 'infecte' };
     // Réveil à table : l'app attend pendant qu'ils se découvrent. L'Ermite n'en fait pas partie.
     if (options.encore) {
-      return { ...base, voix: 'Les infectés se réveillent à nouveau. Le Nécromancien peut ouvrir les yeux, ou les garder fermés.', acteurs: [], factice: false, duree: 8000, infectes: true, necroBotOuvre };
+      return { ...base, voix: [parole('Les infectés se réveillent à nouveau. Le Nécromancien peut ouvrir les yeux, ou les garder fermés.', undefined, jeu.nuit === 1 ? 'infectes-bis-1' : null)], acteurs: [], factice: false, duree: 8000, infectes: true, necroBotOuvre };
     }
-    return { ...base, voix: 'Les infectés se réveillent. Le Nécromancien peut ouvrir les yeux, ou les garder fermés pour cacher son identité.', acteurs: [], factice: false, duree: 10000, infectes: true, necroBotOuvre };
+    return appeler({ ...base, voix: [parole('Les infectés se réveillent. Le Nécromancien peut ouvrir les yeux, ou les garder fermés pour cacher son identité.', undefined, premiere ? 'infectes-1' : null)], acteurs: [], factice: false, duree: 10000, infectes: true, necroBotOuvre });
   }
   const acteur = cle === 'ermite' ? j(partie, jeu.ermite?.token) : vivantAvecRole(partie, cle);
   // Ben (24/12) : un rôle mort est connu de tous, inutile de l'appeler la nuit.
   if (!acteur || !acteur.vivant) return null;
+  appeler();
 
   switch (cle) {
     case 'garde': {
@@ -215,7 +220,7 @@ function etapeDeNuit(partie, cle, options = {}) {
       const succube = partie.joueurs.find((x) => x.vivant && x.role === 'fille-de-joie' && x.etat === 'infecte');
       return {
         ...base,
-        voix: succube ? 'Le Nécromancien et sa Succube se réveillent.' : base.voix,
+        voix: succube ? [{ ...parole('Le Nécromancien et sa Succube se réveillent.'), avant: base.voix, son: 'necromancien-succube' }] : base.voix,
         voixFin: succube ? 'Le Nécromancien et sa Succube se rendorment.' : base.voixFin,
         acteurs: [acteur.token],
         observateurs: succube ? [succube.token] : [],
@@ -227,7 +232,7 @@ function etapeDeNuit(partie, cle, options = {}) {
       };
     }
     case 'ermite':
-      return { ...base, acteurs: [acteur.token], cibles: autres(acteur), nb: 1, consigne: 'La folie te gagne. Choisis le joueur que tu tues.' };
+      return { ...base, voix: [parole(base.voix, undefined, jeu.ermite.nuitsAgi ? 'ermite-2' : 'ermite-1')], acteurs: [acteur.token], cibles: autres(acteur), nb: 1, consigne: 'La folie te gagne. Choisis le joueur que tu tues.' };
     case 'sorciere': {
       const cibleNecro = jeu.ctx.ciblesNecro[0] || null;
       const options = [];
@@ -554,7 +559,10 @@ function revelation(partie, x) {
 
 // Parole à deux versions : `dire` est la phrase sans prénom que Ben peut enregistrer (voir phrases.js),
 // `sinon` la phrase avec prénom, dite par la synthèse vocale tant qu'il n'y a pas d'enregistrement.
-const parole = (dire, sinon = dire) => ({ dire, sinon });
+// `son` (facultatif) : enregistrement propre à ce moment du jeu, joué de préférence (voir SONS).
+const parole = (dire, sinon = dire, son = null) => ({ dire, sinon, ...(son ? { son } : {}) });
+// Son joué seulement s'il est enregistré.
+const sonSeul = (son) => ({ son });
 
 // Ben (26/12) : l'action et la victime sont deux enregistrements séparés, enchaînés par le narrateur.
 const DE_ROLE = {
@@ -601,7 +609,7 @@ function preparerMatin(partie) {
     // Phrase fixe d'abord (enregistrable par Ben), puis le nom de la victime.
     const suite = decapites.length ? `. Il a décapité ${decapites.map((x) => x.nom).join(' et ')}. ${decapites.map((x) => revelation(partie, x)).join(' ')}` : '. Mais personne n’a été décapité.';
     annoncer(partie, debut + suite, decapites.length
-      ? [parole(`${debut} et a décapité quelqu’un.`, `${debut}. Il a décapité ${decapites.map((x) => x.nom).join(' et ')}.`), ...decapites.flatMap((x) => parolesVictime(partie, x))]
+      ? [`${debut}.`, parole('Il a décapité quelqu’un.', `Il a décapité ${decapites.map((x) => x.nom).join(' et ')}.`), ...decapites.flatMap((x) => parolesVictime(partie, x))]
       : debut + suite);
   }
   for (const m of ctx.morts) {
@@ -698,7 +706,8 @@ function etapeVote(partie, type) {
     cibles: v,
     voix: type === 'election' ? 'Le village élit son Maire. Votez sur votre téléphone.' : 'Le village débat. Votez sur votre téléphone, vous pouvez changer d’avis jusqu’à la fin du temps.',
     consigne: type === 'election' ? 'Vote pour le Maire.' : 'Débattez et votez contre le joueur à éliminer. Tu peux changer ton vote jusqu’à la fin du temps.',
-    ...(type === 'vote' ? { duree: partie.jeu.reglages.minuteurDebat * 1000 } : {}),
+    // Rappels du narrateur avant la fin du vote, s'ils sont enregistrés.
+    ...(type === 'vote' ? { duree: partie.jeu.reglages.minuteurDebat * 1000, rappels: [120, 60, 30].filter((s) => s < partie.jeu.reglages.minuteurDebat).map((s) => ({ reste: s * 1000, voix: [sonSeul(`vote-${s}`)] })) } : {}),
   };
 }
 
@@ -816,7 +825,7 @@ function executer(partie, servanteUtilisee) {
     const phrase = `${servante.nom} se dévoile : c'était la Servante ! ${ilElle(servante, true)} reprend le rôle de ${x.nom}, qui meurt sans révéler sa carte.`;
     jeu.file.unshift({ type: 'revelation', joueur: x.token, carte: 'servante', etat: null, nomRole: 'la Servante', duree: 9000,
       titre: 'La Servante se dévoile', phrase, sansAnnonce: true,
-      voix: [parole('La Servante se dévoile ! Elle reprend le rôle du condamné, qui meurt sans révéler sa carte.', phrase)] });
+      voix: [parole('La Servante se dévoile ! Elle reprend le rôle du condamné, qui meurt sans révéler sa carte.', phrase), sonSeul('servante-devoilee')] });
   } else {
     annoncer(partie, `${x.nom} meurt. ${revelation(partie, x)}`);
     const eclipse = jeu.eclipse;
@@ -893,7 +902,7 @@ function suivante(partie) {
   if (item.type === 'matin') {
     preparerMatin(partie);
     if (verifierVictoire(partie)) return suivante(partie);
-    jeu.courant = nouvelleEtape(jeu, { type: 'matin', acteurs: [], annonces: [...jeu.annonces], voix: [...(jeu.paroles || jeu.annonces)] });
+    jeu.courant = nouvelleEtape(jeu, { type: 'matin', acteurs: [], annonces: [...jeu.annonces], voix: [...(jeu.jour === 1 ? [sonSeul('matin-1')] : []), ...(jeu.paroles || jeu.annonces)] });
     // Puis la journée : élection du Maire le premier jour, débat, vote.
     const jour = [];
     if (jeu.jour === 1 && !jeu.maire) jour.push({ type: 'election' });
@@ -924,7 +933,9 @@ function suivante(partie) {
     return;
   }
   if (item.type === 'voix') {
-    jeu.courant = nouvelleEtape(jeu, { type: 'voix', acteurs: [], voix: item.texte, duree: item.duree });
+    const er = jeu.ermite && j(partie, jeu.ermite.token);
+    const mort = item.lever && (jeu.ctx.morts.length > 0 || !!(er?.vivant && er.etat === 'folie' && jeu.ermite.nuitsAgi >= 2));
+    jeu.courant = nouvelleEtape(jeu, { type: 'voix', acteurs: [], voix: mort ? [parole(item.texte, undefined, 'lever-mort')] : item.texte, duree: item.duree });
     return;
   }
   if (item.type === 'depouillement' && jeu.file[0]?.type === 'execution') {

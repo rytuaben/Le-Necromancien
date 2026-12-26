@@ -272,6 +272,7 @@ function piloter() {
     if (duree) pilote.minuteries.push(setTimeout(async () => { await annonce; avancerEtape(id); }, duree));
     // Annonce placée au bon moment dans l'étape (ex. le rôle du condamné quand sa carte se retourne).
     if (c.voixPlus) pilote.minuteries.push(setTimeout(() => { if (ui.partie?.jeu?.courant?.id === id) annonce = dire(c.voixPlus.texte); }, c.voixPlus.delai));
+    for (const r of c.rappels || []) pilote.minuteries.push(setTimeout(() => { if (ui.partie?.jeu?.courant?.id === id) dire(r.voix); }, duree - r.reste));
     planifierBots(c);
   })();
 }
