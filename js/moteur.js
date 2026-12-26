@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.11.0';
+import { ROLE_PAR_ID } from './roles.js?v=0.11.1';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -151,7 +151,7 @@ function etapeDeNuit(partie, cle, options = {}) {
   // Ben (26/12) : au premier réveil de certains rôles, le narrateur explique ce qu'ils font.
   const premiere = !jeu.reveils?.[cle];
   const appeler = (etape) => { jeu.reveils = { ...(jeu.reveils || {}), [cle]: true }; return etape; };
-  if (premiere && ['tavernier', 'sorciere', 'savant-fou', 'corbeau', 'aveugle'].includes(cle)) base.voix = [base.voix, sonSeul(`${cle}-suite`)];
+  if (premiere && ['garde', 'tavernier', 'sorciere', 'savant-fou', 'corbeau', 'aveugle'].includes(cle)) base.voix = [base.voix, sonSeul(`${cle}-suite`)];
   const pause = () => ({ ...base, acteurs: [], factice: true, duree: 5000 + Math.floor(Math.random() * 4000) });
   const autres = (acteur) => vivants(partie).filter((x) => x.token !== acteur.token).map((x) => x.token);
   const tous = () => vivants(partie).map((x) => x.token);
@@ -218,10 +218,13 @@ function etapeDeNuit(partie, cle, options = {}) {
       const nb = jeu.nuit === 1 ? 2 : 1;
       const cibles = vivants(partie).filter((x) => x.token !== acteur.token && x.etat === 'sain').map((x) => x.token);
       const succube = partie.joueurs.find((x) => x.vivant && x.role === 'fille-de-joie' && x.etat === 'infecte');
+      // Ben (26/12) : au premier réveil, rappel que la Fille de joie peut espionner ; on lui dit ensuite de refermer les yeux.
+      const fille = premiere && !succube && partie.joueurs.some((x) => x.vivant && x.role === 'fille-de-joie');
       return {
         ...base,
-        voix: succube ? [{ ...parole('Le Nécromancien et sa Succube se réveillent.'), avant: base.voix, son: 'necromancien-succube' }] : base.voix,
-        voixFin: succube ? 'Le Nécromancien et sa Succube se rendorment.' : base.voixFin,
+        voix: fille ? [base.voix, sonSeul('necromancien-fille')] : succube ? [{ ...parole('Le Nécromancien et sa Succube se réveillent.'), avant: base.voix, son: 'necromancien-succube' }] : base.voix,
+        voixFin: succube ? [{ ...parole('Le Nécromancien et sa Succube se rendorment.'), avant: base.voixFin, son: 'necromancien-dodo' }]
+          : fille ? [base.voixFin, sonSeul('necromancien-dodo')] : base.voixFin,
         acteurs: [acteur.token],
         observateurs: succube ? [succube.token] : [],
         cibles,
@@ -718,7 +721,7 @@ export const T_RETOURNE_APRES = 5.6;
 export const debutRangDepouillement = (n, r) => 0.3 + (n - 1 - r) * PAS_RANG;
 export const debutPremier = (n) => debutRangDepouillement(n, 0);
 
-function clotureVote(partie, e) {
+function clotureVote(partie, e, ecoule = false) {
   const jeu = partie.jeu;
   const compte = {};
   for (const c of Object.values(e.reponses)) if (c) compte[c] = (compte[c] || 0) + 1;
@@ -758,7 +761,7 @@ function clotureVote(partie, e) {
     type: 'depouillement', acteurs: [], classement, blancs, blancGagne,
     // Ben : aucun vote n'est anonyme, chacun voit qui a voté contre qui.
     votes: Object.entries(e.reponses).map(([votant, cible]) => ({ votant, cible })),
-    duree: Math.round((debutPremier(classement.length) + 16) * 1000), voix: 'Voici le résultat du vote.',
+    duree: Math.round((debutPremier(classement.length) + 16) * 1000), voix: [parole('Voici le résultat du vote.', undefined, jeu.jour === 1 ? 'vote-resultat-1' : ecoule && Math.random() < 1 / 3 ? 'vote-ecoule' : null)],
   } : null;
   if (!enTete.length) {
     annoncer(partie, 'Personne n’a reçu de vote : personne n’est condamné aujourd’hui.');
@@ -825,7 +828,7 @@ function executer(partie, servanteUtilisee) {
     const phrase = `${servante.nom} se dévoile : c'était la Servante ! ${ilElle(servante, true)} reprend le rôle de ${x.nom}, qui meurt sans révéler sa carte.`;
     jeu.file.unshift({ type: 'revelation', joueur: x.token, carte: 'servante', etat: null, nomRole: 'la Servante', duree: 9000,
       titre: 'La Servante se dévoile', phrase, sansAnnonce: true,
-      voix: [parole('La Servante se dévoile ! Elle reprend le rôle du condamné, qui meurt sans révéler sa carte.', phrase), sonSeul('servante-devoilee')] });
+      voix: [parole('La Servante se dévoile ! Elle reprend le rôle du condamné, qui meurt sans révéler sa carte.', phrase)] });
   } else {
     annoncer(partie, `${x.nom} meurt. ${revelation(partie, x)}`);
     const eclipse = jeu.eclipse;
@@ -842,7 +845,8 @@ function executer(partie, servanteUtilisee) {
 // ------------------------------------------------------------------ Enchaînement
 
 // L'hôte passe l'étape courante (pause écoulée, annonces lues, débat terminé, temps de la Servante…).
-export function avancer(partie) {
+// `ecoule` : le minuteur est arrivé au bout (l'hôte n'a pas passé l'étape lui-même).
+export function avancer(partie, ecoule = false) {
   const e = partie.jeu?.courant;
   if (!e) return;
   if (e.type === 'servante') {
@@ -851,7 +855,7 @@ export function avancer(partie) {
   }
   if (e.type === 'vote' || e.type === 'election') {
     // Fin du temps de vote : les absents ne votent pas.
-    clotureVote(partie, e);
+    clotureVote(partie, e, ecoule);
     return;
   }
   if (e.type === 'nuit' && !e.factice && e.acteurs.length) {
@@ -902,7 +906,7 @@ function suivante(partie) {
   if (item.type === 'matin') {
     preparerMatin(partie);
     if (verifierVictoire(partie)) return suivante(partie);
-    jeu.courant = nouvelleEtape(jeu, { type: 'matin', acteurs: [], annonces: [...jeu.annonces], voix: [...(jeu.jour === 1 ? [sonSeul('matin-1')] : []), ...(jeu.paroles || jeu.annonces)] });
+    jeu.courant = nouvelleEtape(jeu, { type: 'matin', acteurs: [], annonces: [...jeu.annonces], voix: [...(jeu.paroles || jeu.annonces)] });
     // Puis la journée : élection du Maire le premier jour, débat, vote.
     const jour = [];
     if (jeu.jour === 1 && !jeu.maire) jour.push({ type: 'election' });
