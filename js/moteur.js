@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.11.3';
+import { ROLE_PAR_ID } from './roles.js?v=0.11.4';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -111,7 +111,7 @@ function commencerNuit(partie) {
   // Ben (25/12) : au tout début, l'œil apparaît sur chaque écran, prend les traits du personnage,
   // regarde à droite et à gauche, cligne deux fois et se ferme, avant que le village s'endorme.
   if (jeu.nuit === 1) plan.push({ type: 'intro-oeil', acteurs: [], duree: 9500 });
-  plan.push({ type: 'voix', texte: 'Le village s’endort.', duree: 4000 });
+  plan.push({ type: 'voix', texte: 'Le village s’endort.', son: jeu.nuit === 1 ? 'nuit-1' : null, duree: 4000 });
   if (jeu.fanatiquesEnAttente.length) plan.push({ cle: 'fanatique' });
   // Ordre revu après le test de Ben (24/12) : les infectés se réveillent juste après le Nécromancien,
   // pour que les rôles infectés qui agissent ensuite sachent avec qui ils sont. L'Aveugle passe
@@ -631,7 +631,8 @@ function preparerMatin(partie) {
   }
   if (jeu.corbeauCible && j(partie, jeu.corbeauCible)?.vivant) {
     const texte = `Le Corbeau s'est posé sur la maison de ${j(partie, jeu.corbeauCible).nom} : un vote de plus contre ${estElle(j(partie, jeu.corbeauCible)) ? 'elle' : 'lui'} aujourd'hui.`;
-    annoncer(partie, texte, parole('Le Corbeau s’est posé sur une maison du village : un vote de plus contre son habitant aujourd’hui.', texte));
+    // `signal` : l'oiseau s'envole à l'écran quand le narrateur commence cette phrase.
+    annoncer(partie, texte, { ...parole('Le Corbeau s’est posé sur une maison du village : un vote de plus contre son habitant aujourd’hui.', texte), signal: 'corbeau' });
   }
   apresMorts(partie, ctx.morts);
 }
@@ -924,9 +925,10 @@ function suivante(partie) {
     jeu.courant = nouvelleEtape(jeu, { type: 'debat', acteurs: [], duree: jeu.reglages.minuteurDebat * 1000, voix: 'Le village débat.' });
     return;
   }
-  // Ben (25/12) : pendant le choix de la Servante, le résumé du vote reste à l'écran.
-  if (item.type === 'servante' && precedente?.type === 'depouillement') {
-    const { votes, classement, blancs, blancGagne } = precedente;
+  // Ben (25/12 et 26/12) : pendant le choix de la Servante ou du Maire, le résumé du vote reste à l'écran.
+  const resume = precedente?.type === 'depouillement' ? precedente : precedente?.podium;
+  if ((item.type === 'servante' || item.type === 'departage') && resume) {
+    const { votes, classement, blancs, blancGagne } = resume;
     item.podium = { votes, classement, blancs, blancGagne };
   }
   if (item.type === 'emporte' || item.type === 'succession' || item.type === 'departage' || item.type === 'servante') {
@@ -939,7 +941,7 @@ function suivante(partie) {
   if (item.type === 'voix') {
     const er = jeu.ermite && j(partie, jeu.ermite.token);
     const mort = item.lever && (jeu.ctx.morts.length > 0 || !!(er?.vivant && er.etat === 'folie' && jeu.ermite.nuitsAgi >= 2));
-    jeu.courant = nouvelleEtape(jeu, { type: 'voix', acteurs: [], voix: mort ? [parole(item.texte, undefined, 'lever-mort')] : item.texte, duree: item.duree });
+    jeu.courant = nouvelleEtape(jeu, { type: 'voix', acteurs: [], voix: [parole(item.texte, undefined, mort ? 'lever-mort' : item.son)], duree: item.duree });
     return;
   }
   if (item.type === 'depouillement' && jeu.file[0]?.type === 'execution') {
@@ -980,10 +982,15 @@ export function vueJeu(partie, token) {
   const mortsCaches = new Set(pendantLaNuit ? (jeu.ctx?.morts || []).map((m) => m.token) : []);
   // Le condamné reste « vivant » à l'écran tant que sa carte n'est pas retournée.
   if (e && e.type === 'depouillement' && e.mort) mortsCaches.add(e.mort.joueur);
-  const dep = e && (e.type === 'depouillement' ? e : e.type === 'servante' ? e.podium : null);
+  const dep = e && (e.type === 'depouillement' ? e : e.podium || null);
   if (e && e.type === 'revelation' && e.egalite) mortsCaches.add(e.joueur);
   const vivantVu = (x) => x.vivant || mortsCaches.has(x.token);
+  // Ben (26/12) : la marque du Corbeau reste sur sa cible jusqu'à la fin du vote. Le matin, elle
+  // n'apparaît qu'au moment de son annonce.
+  const avantVote = e && (e.type === 'vote' || jeu.file.some((it) => it.type === 'vote'));
+  const annonce = e && (e.type !== 'matin' || e.corbeauVu || e.debut);
   const vue = {
+    corbeau: avantVote && annonce && jeu.corbeauCible && j(partie, jeu.corbeauCible)?.vivant ? partie.joueurs.findIndex((x) => x.token === jeu.corbeauCible) : null,
     nuit: jeu.nuit,
     jour: jeu.jour,
     maire: jeu.maire,

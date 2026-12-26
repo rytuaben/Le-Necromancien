@@ -1,15 +1,15 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.11.3';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.3';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.3';
-import * as H from './hote.js?v=0.11.3';
-import * as M from './moteur.js?v=0.11.3';
-import { choixBot } from './bots.js?v=0.11.3';
-import { sonMort } from './sons.js?v=0.11.3';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.3';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.3';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.3';
-import { activerJouets } from './jouets.js?v=0.11.3';
-import { installerLivret, majLivret } from './livret.js?v=0.11.3';
+import qrcode from '../vendor/qrcode.mjs?v=0.11.4';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.4';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.4';
+import * as H from './hote.js?v=0.11.4';
+import * as M from './moteur.js?v=0.11.4';
+import { choixBot } from './bots.js?v=0.11.4';
+import { sonMort } from './sons.js?v=0.11.4';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.4';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.4';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.4';
+import { activerJouets } from './jouets.js?v=0.11.4';
+import { installerLivret, majLivret } from './livret.js?v=0.11.4';
 
 const $app = document.getElementById('app');
 
@@ -259,7 +259,12 @@ function piloter() {
     }
     for (const t of textes) {
       if (ui.partie?.jeu?.courant?.id !== id) return;
-      await dire(t);
+      await dire(t, (signal) => {
+        const c = ui.partie?.jeu?.courant;
+        if (signal !== 'corbeau' || c?.id !== id) return;
+        c.corbeauVu = true;
+        diffuser();
+      });
     }
     const c = ui.partie?.jeu?.courant;
     if (!c || c.id !== id) return;
@@ -692,7 +697,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.11.3';
+const VERSION = '0.11.4';
 
 function render() {
   let html;
@@ -968,7 +973,16 @@ function figerAnimations() {
   const maintenant = performance.now();
   for (const el of $app.querySelectorAll('[data-anim]')) {
     const debut = animationsJouees.get(el.dataset.anim);
-    if (debut === undefined) { animationsJouees.set(el.dataset.anim, maintenant); continue; }
+    if (debut === undefined) {
+      animationsJouees.set(el.dataset.anim, maintenant);
+      // L'arrivée du Corbeau se passe dans le cercle du village, souvent plus bas que les annonces.
+      if (el.classList.contains('corbeau-arrive')) {
+        const table = el.closest('.table-ronde');
+        const r = table.getBoundingClientRect();
+        if (r.top < 0 || r.bottom > window.innerHeight) table.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+      continue;
+    }
     const ecoule = maintenant - debut;
     if (ecoule > 30000) { el.classList.add('sans-anim'); continue; }
     for (const a of el.getAnimations({ subtree: true })) a.currentTime = ecoule;
@@ -1172,7 +1186,10 @@ const actions = {
     avancerEtape(ui.partie?.jeu?.courant?.id);
   },
   debloquer() {
-    if (confirm("Passer l'étape en cours ? (à utiliser si un joueur est bloqué)")) avancerEtape(ui.partie?.jeu?.courant?.id);
+    if (confirm("Passer l'étape en cours ? (à utiliser si un joueur est bloqué)")) {
+      taire(); // les annonces des étapes passées ne s'accumulent pas
+      avancerEtape(ui.partie?.jeu?.courant?.id);
+    }
   },
   voix() {
     activerNarrateur(!narrateurActif());

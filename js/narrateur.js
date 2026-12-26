@@ -1,7 +1,7 @@
 // Voix du narrateur, jouée par le téléphone de l'hôte : enregistrements de Ben, sinon synthèse vocale.
 
-import { PHRASES, normaliser } from './phrases.js?v=0.11.3';
-import { contexte } from './sons.js?v=0.11.3';
+import { PHRASES, normaliser } from './phrases.js?v=0.11.4';
+import { contexte } from './sons.js?v=0.11.4';
 
 let voix = null;
 let actif = true;
@@ -174,18 +174,24 @@ function decouper(texte) {
   return morceaux;
 }
 
+function enMorceaux(p) {
+  if (typeof p === 'string') return decouper(p);
+  const propre = p.son && voixDeBen() && auHasard(sons.get(p.son));
+  // `avant` : phrase habituelle dont ce son est la suite.
+  if (propre) return [...(p.avant ? decouper(p.avant) : []), { texte: p.sinon || '', url: propre }];
+  if (!p.dire) return [];
+  const url = enregistrementDe(p.dire);
+  return url ? [{ texte: p.sinon, url }] : decouper(p.sinon);
+}
+
 // Dit un texte, ou une liste de paroles : des textes et des { dire, sinon }. `dire` est joué s'il est
 // enregistré ; à défaut, `sinon` (la version avec prénom) est dit.
-async function direMaintenant(paroles, numero) {
+// `surSignal(nom)` est appelé quand une parole qui porte un `signal` commence.
+async function direMaintenant(paroles, numero, surSignal) {
   await manifeste;
   const morceaux = [paroles].flat().filter(Boolean).flatMap((p) => {
-    if (typeof p === 'string') return decouper(p);
-    const propre = p.son && voixDeBen() && auHasard(sons.get(p.son));
-    // `avant` : phrase habituelle dont ce son est la suite.
-    if (propre) return [...(p.avant ? decouper(p.avant) : []), { texte: p.sinon || '', url: propre }];
-    if (!p.dire) return [];
-    const url = enregistrementDe(p.dire);
-    return url ? [{ texte: p.sinon, url }] : decouper(p.sinon);
+    const m = enMorceaux(p);
+    return p.signal && m.length ? [{ ...m[0], signal: p.signal }, ...m.slice(1)] : m;
   });
   let attente = [];
   const viderAttente = async () => {
@@ -193,6 +199,11 @@ async function direMaintenant(paroles, numero) {
   };
   for (const m of morceaux) {
     if (numero !== generation || !narrateurActif()) return;
+    if (m.signal) {
+      await viderAttente();
+      if (numero !== generation) return;
+      surSignal?.(m.signal);
+    }
     if (!m.url) { attente.push(m.texte); continue; }
     await viderAttente();
     if (numero !== generation) return;
@@ -211,8 +222,8 @@ function enFile(action) {
   return p;
 }
 
-export function dire(paroles) {
-  return enFile((numero) => direMaintenant(paroles, numero));
+export function dire(paroles, surSignal) {
+  return enFile((numero) => direMaintenant(paroles, numero, surSignal));
 }
 
 // Discours d'introduction (remerciements aux testeurs), joué au lancement si l'hôte l'a activé.
