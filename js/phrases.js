@@ -1,6 +1,7 @@
 // Phrases fixes du narrateur, que Ben peut enregistrer avec sa propre voix.
 // Chaque enregistrement s'appelle voix/<numéro>.mp3 ; sans enregistrement, la synthèse vocale prend le relais.
-// Les phrases qui contiennent un prénom restent toujours en synthèse vocale.
+// Les annonces avec prénom ont une version enregistrable sans prénom (voir `parole` dans moteur.js) :
+// si elle n'est pas enregistrée, la synthèse vocale dit la version avec prénom.
 
 export const PHRASES = [
   ['01', 'Le village s’endort.'],
@@ -45,6 +46,39 @@ export const PHRASES = [
   ['40', 'Le Maire a tranché.'],
   ['41', 'Il emporte quelqu’un avec lui dans la tombe.'],
   ['42', 'Elle emporte quelqu’un avec elle dans la tombe.'],
+  // Annonces en morceaux (Ben, 26/12) : l'action (sans prénom), puis le rôle de la victime, puis son état.
+  ['43', 'Cette nuit, vous avez entendu des cris de douleur qui ont résonné dans toute la vallée : l’Ermite est descendu au village et a décapité quelqu’un.'],
+  ['44', 'L’Ermite est redescendu au village et a décapité quelqu’un.'],
+  ['45', 'Cette nuit, quelqu’un a été empoisonné.'],
+  ['46', 'Cette nuit, quelqu’un est mort d’une overdose.'],
+  ['47', 'L’Ermite est mort d’épuisement.'],
+  ['48', 'Le village a rendu son verdict.'],
+  ['49', 'Le village a éliminé l’un des siens.'],
+  ['50', 'Le Fanatique n’a pas dit son dernier mot.'],
+  ['51', 'Le Fanatique a choisi sa victime.'],
+  ['52', 'La Servante se dévoile ! Elle reprend le rôle du condamné, qui meurt sans révéler sa carte.'],
+  ['53', 'Le Maire est mort. Avant de partir, il désigne son successeur.'],
+  ['54', 'Le village a un nouveau Maire.'],
+  ['55', 'Cette nuit, on a entendu du bruit dans une maison du village, mais son habitant semble aller bien.'],
+  ['56', 'Le Corbeau s’est posé sur une maison du village : un vote de plus contre son habitant aujourd’hui.'],
+  ['57', 'Le Nécromancien est mort.'],
+  ['58', 'Il s’agissait d’un simple Villageois.'],
+  ['59', 'Il s’agissait du Nécromancien.'],
+  ['60', 'Il s’agissait de la Sorcière.'],
+  ['61', 'Il s’agissait du Tavernier.'],
+  ['62', 'Il s’agissait de l’Aveugle.'],
+  ['63', 'Il s’agissait du Savant Fou.'],
+  ['64', 'Il s’agissait du Fanatique.'],
+  ['65', 'Il s’agissait de l’Ermite.'],
+  ['66', 'Il s’agissait de la Fille de joie.'],
+  ['67', 'Il s’agissait de la Succube.'],
+  ['68', 'Il s’agissait du Corbeau.'],
+  ['69', 'Il s’agissait du Garde.'],
+  ['70', 'Il s’agissait de la Servante.'],
+  ['71', 'Il s’agissait de la Succube, qui avait repris les pouvoirs du Nécromancien.'],
+  ['72', 'Cette personne était saine.'],
+  ['73', 'Cette personne était infectée.'],
+  ['74', 'Cette personne était en folie.'],
 ];
 
 // Comparaison tolérante (apostrophes, ponctuation, majuscules).

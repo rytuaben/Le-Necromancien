@@ -1,6 +1,7 @@
 // Voix du narrateur, jouée par le téléphone de l'hôte : enregistrements de Ben, sinon synthèse vocale.
 
-import { PHRASES, normaliser } from './phrases.js?v=0.10.6';
+import { PHRASES, normaliser } from './phrases.js?v=0.11.0';
+import { contexte } from './sons.js?v=0.11.0';
 
 let voix = null;
 let actif = true;
@@ -47,7 +48,7 @@ export function narrateurDisponible() {
 
 export function activerNarrateur(oui) {
   actif = oui;
-  if (!oui && narrateurDisponible()) speechSynthesis.cancel();
+  if (!oui) taire();
 }
 
 export function narrateurActif() {
@@ -56,6 +57,8 @@ export function narrateurActif() {
 
 // Sur iPhone, la voix doit être « débloquée » par un geste de l'utilisateur.
 export function debloquerVoix() {
+  contexte();
+  prechargerVoix();
   if (!narrateurDisponible()) return;
   const u = new SpeechSynthesisUtterance(' ');
   u.volume = 0;
@@ -86,66 +89,129 @@ function direSynthese(texte) {
 
 // ---------- Voix enregistrée (celle de Ben) ----------
 // voix/voix.json liste les phrases enregistrées : { "fichiers": { "01": "voix/01.mp3", ... } }.
-const enregistrements = new Map(); // phrase normalisée -> url
+// Une phrase peut avoir plusieurs versions, tirées au hasard : { "45": ["voix/45.mp3", "voix/45b.mp3"] }.
+const enregistrements = new Map(); // phrase normalisée -> liste d'url
 let urlIntro = null; // discours d'introduction de Ben : { "intro": "voix/intro.mp3" }
-fetch('voix/voix.json', { cache: 'no-cache' })
+const manifeste = fetch('voix/voix.json', { cache: 'no-cache' })
   .then((r) => (r.ok ? r.json() : null))
   .then((m) => {
     if (m && m.intro) urlIntro = m.intro;
     if (!m || !m.fichiers) return;
-    for (const [num, texte] of PHRASES) if (m.fichiers[num]) enregistrements.set(normaliser(texte), m.fichiers[num]);
+    for (const [num, texte] of PHRASES) {
+      const urls = [m.fichiers[num]].flat().filter(Boolean);
+      if (urls.length) enregistrements.set(normaliser(texte), urls);
+    }
   })
   .catch(() => { /* pas d'enregistrements : synthèse vocale */ });
 
-let audioCourant = null;
-function jouer(url, max = 30000) {
+// Les fichiers sont chargés à l'avance et joués avec WebAudio : deux morceaux s'enchaînent sans trou,
+// et l'iPhone accepte de les jouer sans nouveau toucher.
+const tampons = new Map(); // url -> promesse d'AudioBuffer (null si illisible)
+function charger(url) {
+  if (!tampons.has(url)) {
+    tampons.set(url, fetch(url)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(url))))
+      .then((b) => contexte().decodeAudioData(b))
+      .catch(() => { tampons.delete(url); return null; }));
+  }
+  return tampons.get(url);
+}
+function prechargerVoix() {
+  manifeste.then(() => { for (const urls of enregistrements.values()) urls.forEach(charger); });
+}
+
+let sourceCourante = null;
+async function jouer(url, numero) {
+  const tampon = await charger(url);
+  if (numero !== generation) return true; // on a fait taire le narrateur entre-temps
+  const c = tampon && contexte();
+  if (!c) return false;
+  // Contexte bloqué : resume() peut ne jamais répondre, on n'attend pas plus d'une demi-seconde.
+  if (c.state !== 'running') await Promise.race([c.resume().catch(() => {}), new Promise((r) => { setTimeout(r, 500); })]);
+  if (numero !== generation) return true;
+  if (c.state !== 'running') return false;
   return new Promise((resolve) => {
-    const a = new Audio(url);
-    audioCourant = a;
-    let fini = false;
-    const finir = (ok) => { if (!fini) { fini = true; resolve(ok); } };
-    a.onended = () => finir(true);
-    a.onerror = () => finir(false);
-    a.play().catch(() => finir(false));
-    setTimeout(() => finir(true), max);
+    const source = c.createBufferSource();
+    source.buffer = tampon;
+    source.connect(c.destination);
+    const finir = () => { if (sourceCourante === source) sourceCourante = null; resolve(true); };
+    source.onended = finir;
+    setTimeout(finir, tampon.duration * 1000 + 1500); // filet si le son est suspendu en cours de route
+    sourceCourante = source;
+    source.start();
   });
 }
 
-// Dit un texte : les phrases enregistrées par Ben sont jouées telles quelles,
-// le reste (prénoms, annonces variables) passe par la synthèse vocale.
-export async function dire(texte) {
-  if (!texte || !narrateurActif()) return;
+function enregistrementDe(texte) {
+  const urls = enregistrements.get(normaliser(texte));
+  return urls ? urls[Math.floor(Math.random() * urls.length)] : null;
+}
+
+// Découpe un texte en morceaux { texte, url } : les phrases enregistrées par Ben, le reste en synthèse vocale.
+function decouper(texte) {
   const phrases = String(texte).match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g)?.map((p) => p.trim()).filter(Boolean) || [];
+  const morceaux = [];
+  for (let i = 0; i < phrases.length;) {
+    let j = phrases.length;
+    let url = null;
+    for (; j > i; j--) {
+      url = enregistrementDe(phrases.slice(i, j).join(' '));
+      if (url) break;
+    }
+    if (!url) j = i + 1;
+    morceaux.push({ texte: phrases.slice(i, j).join(' '), url });
+    i = j;
+  }
+  return morceaux;
+}
+
+// Dit un texte, ou une liste de paroles : des textes et des { dire, sinon }. `dire` est joué s'il est
+// enregistré ; à défaut, `sinon` (la version avec prénom) est dit.
+async function direMaintenant(paroles, numero) {
+  await manifeste;
+  const morceaux = [paroles].flat().filter(Boolean).flatMap((p) => {
+    if (typeof p === 'string') return decouper(p);
+    const url = enregistrementDe(p.dire);
+    return url ? [{ texte: p.sinon, url }] : decouper(p.sinon);
+  });
   let attente = [];
   const viderAttente = async () => {
     if (attente.length) { const t = attente.join(' '); attente = []; await direSynthese(t); }
   };
-  for (let i = 0; i < phrases.length;) {
-    let trouve = null;
-    for (let j = phrases.length; j > i && !trouve; j--) {
-      const url = enregistrements.get(normaliser(phrases.slice(i, j).join(' ')));
-      if (url) trouve = { url, j };
-    }
-    if (trouve) {
-      await viderAttente();
-      const ok = await jouer(trouve.url);
-      if (!ok) await direSynthese(phrases.slice(i, trouve.j).join(' '));
-      i = trouve.j;
-    } else {
-      attente.push(phrases[i]);
-      i++;
-    }
+  for (const m of morceaux) {
+    if (numero !== generation || !narrateurActif()) return;
+    if (!m.url) { attente.push(m.texte); continue; }
+    await viderAttente();
+    if (numero !== generation) return;
+    if (!(await jouer(m.url, numero))) attente.push(m.texte);
   }
-  await viderAttente();
+  if (numero === generation) await viderAttente();
+}
+
+// Les annonces passent l'une après l'autre, jamais en même temps.
+let generation = 0;
+let file = Promise.resolve();
+function enFile(action) {
+  const numero = generation;
+  const p = file.then(() => (numero === generation && narrateurActif() ? action(numero) : false)).catch(() => false);
+  file = p;
+  return p;
+}
+
+export function dire(paroles) {
+  return enFile((numero) => direMaintenant(paroles, numero));
 }
 
 // Discours d'introduction (remerciements aux testeurs), joué au lancement si l'hôte l'a activé.
 export async function jouerIntro() {
-  if (!urlIntro || !narrateurActif()) return false;
-  return jouer(urlIntro, 10 * 60 * 1000);
+  await manifeste;
+  if (!urlIntro) return false;
+  return enFile((numero) => jouer(urlIntro, numero));
 }
 
 export function taire() {
-  if (audioCourant) { audioCourant.pause(); audioCourant = null; }
+  generation++;
+  file = Promise.resolve();
+  if (sourceCourante) { try { sourceCourante.stop(); } catch { /* déjà fini */ } sourceCourante = null; }
   if (narrateurDisponible()) speechSynthesis.cancel();
 }
