@@ -776,6 +776,7 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 /* Jeton du Corbeau (Ben, 26/12) : il se dépose simplement sur la place de sa cible. */
 .table-ronde .place:has(.jeton-corbeau) { z-index: 3; }
 .siege .jeton-corbeau { position: absolute; left: -14%; top: -14%; width: 52%; height: auto; aspect-ratio: 1; object-fit: contain; rotate: -6deg; z-index: 2; pointer-events: none; }
+.visuel-place .jeton-corbeau { pointer-events: auto; }
 .corbeau-arrive .jeton-corbeau { animation: pose-jeton .5s cubic-bezier(.3,.7,.4,1) .4s both; }
 
 /* Mort d'un joueur (Ben, 26/12), à partir de --t : la place garde son avatar, puis montre la carte ;
