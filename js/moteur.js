@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.10.6';
+import { ROLE_PAR_ID } from './roles.js?v=0.11.0';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -410,7 +410,7 @@ export function repondre(partie, token, reponse = {}) {
       x.revele = true;
       jeu.file.unshift({ type: 'revelation', joueur: x.token, carte: carteDe(x), etat, nomRole: nomRole(x), duree: succube ? 16000 : 9000, eclipse: !!succube,
         titre: 'Emporté dans la tombe', phrase: `${fan.nom} emporte ${x.nom} dans la tombe.`,
-        voix: `${fan.nom} emporte ${x.nom} dans la tombe. C'était ${nomRole(x)}${etat ? `, ${motEtat(x, etat)}.` : '.'}${succube ? ` ${TEXTE_ECLIPSE}` : ''}` });
+        voix: [parole('Le Fanatique a choisi sa victime.', `${fan.nom} emporte ${x.nom} dans la tombe.`), ...parolesVictime(partie, x), ...(succube ? [TEXTE_ECLIPSE] : [])] });
     } else if (e.type === 'succession') {
       jeu.maire = choix[0];
       annoncer(partie, `${j(partie, choix[0]).nom} est ${estElle(j(partie, choix[0])) ? 'la nouvelle' : 'le nouveau'} Maire.`);
@@ -526,8 +526,10 @@ function finirNuit(partie) {
 
 // ------------------------------------------------------------------ Matin
 
-function annoncer(partie, texte) {
+// `voix` : ce que dit le narrateur quand c'est différent du texte affiché (texte ou liste de paroles).
+function annoncer(partie, texte, voix = texte) {
   partie.jeu.annonces.push(texte);
+  (partie.jeu.paroles ||= []).push(...[voix].flat());
   partie.jeu.journal.push({ nuit: partie.jeu.nuit, jour: partie.jeu.jour, texte });
 }
 
@@ -550,12 +552,35 @@ function revelation(partie, x) {
   return `C'était ${nomRole(x)}${etat}.`;
 }
 
+// Parole à deux versions : `dire` est la phrase sans prénom que Ben peut enregistrer (voir phrases.js),
+// `sinon` la phrase avec prénom, dite par la synthèse vocale tant qu'il n'y a pas d'enregistrement.
+const parole = (dire, sinon = dire) => ({ dire, sinon });
+
+// Ben (26/12) : l'action et la victime sont deux enregistrements séparés, enchaînés par le narrateur.
+const DE_ROLE = {
+  villageois: 'd’un simple Villageois', necromancien: 'du Nécromancien', sorciere: 'de la Sorcière',
+  tavernier: 'du Tavernier', aveugle: 'de l’Aveugle', 'savant-fou': 'du Savant Fou', fanatique: 'du Fanatique',
+  ermite: 'de l’Ermite', 'fille-de-joie': 'de la Fille de joie', corbeau: 'du Corbeau', garde: 'du Garde', servante: 'de la Servante',
+};
+function parolesVictime(partie, x) {
+  let de = DE_ROLE[x.role];
+  if (x.role === 'fille-de-joie' && x.etat === 'infecte') de = 'de la Succube';
+  if (x.role === 'necromancien' && x.carte === 'fille-de-joie') de = 'de la Succube, qui avait repris les pouvoirs du Nécromancien';
+  const paroles = [parole(`Il s’agissait ${de}.`)];
+  if (partie.jeu.reglages.revelerEtatALaMort) {
+    const etat = { sain: 'saine', infecte: 'infectée', folie: 'en folie' }[x.etat];
+    paroles.push(parole(`Cette personne était ${etat}.`, `${ilElle(x, true)} était ${motEtat(x)}.`));
+  }
+  return paroles;
+}
+
 const TEXTE_ECLIPSE = 'Une mystérieuse éclipse vous plonge subitement dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien transmet tous ses pouvoirs à sa Succube avant de rendre son dernier soupir. La partie continue.';
 
 function preparerMatin(partie) {
   const jeu = partie.jeu;
   jeu.jour += 1;
   jeu.annonces = [];
+  jeu.paroles = [];
   const ctx = jeu.ctx;
 
   // L'Ermite meurt d'épuisement le matin qui suit sa deuxième nuit de folie.
@@ -575,19 +600,27 @@ function preparerMatin(partie) {
     const debut = ctx.cris ? 'Cette nuit, vous avez entendu des cris de douleur qui ont résonné dans toute la vallée : l’Ermite est descendu au village' : 'L’Ermite est redescendu au village';
     // Phrase fixe d'abord (enregistrable par Ben), puis le nom de la victime.
     const suite = decapites.length ? `. Il a décapité ${decapites.map((x) => x.nom).join(' et ')}. ${decapites.map((x) => revelation(partie, x)).join(' ')}` : '. Mais personne n’a été décapité.';
-    annoncer(partie, debut + suite);
+    annoncer(partie, debut + suite, decapites.length
+      ? [parole(`${debut} et a décapité quelqu’un.`, `${debut}. Il a décapité ${decapites.map((x) => x.nom).join(' et ')}.`), ...decapites.flatMap((x) => parolesVictime(partie, x))]
+      : debut + suite);
   }
   for (const m of ctx.morts) {
     if (m.cause === 'decapite') continue;
     const x = j(partie, m.token);
     const cause = CAUSES[m.cause] ? CAUSES[m.cause](x) : `retrouvé${fem(x)} mort${fem(x)}`;
-    annoncer(partie, `${x.nom} ${/^mort/.test(cause) ? 'est' : 'a été'} ${cause}. ${revelation(partie, x)}`);
+    const phrase = `${x.nom} ${/^mort/.test(cause) ? 'est' : 'a été'} ${cause}.`;
+    const action = { empoisonne: 'Cette nuit, quelqu’un a été empoisonné.', overdose: 'Cette nuit, quelqu’un est mort d’une overdose.' }[m.cause] || phrase;
+    // Seul l'Ermite meurt d'épuisement : son rôle et sa folie sont déjà dits par la phrase.
+    const voix = m.cause === 'epuisement' ? parole('L’Ermite est mort d’épuisement.', `${x.nom}, l’Ermite, est ${cause}.`) : [parole(action, phrase), ...parolesVictime(partie, x)];
+    annoncer(partie, `${phrase} ${revelation(partie, x)}`, voix);
   }
   if (ctx.bruit && ctx.protege && j(partie, ctx.protege)?.vivant) {
-    annoncer(partie, `On a entendu du bruit dans la maison de ${j(partie, ctx.protege).nom}, mais ${ilElle(j(partie, ctx.protege))} semble aller bien.`);
+    const texte = `On a entendu du bruit dans la maison de ${j(partie, ctx.protege).nom}, mais ${ilElle(j(partie, ctx.protege))} semble aller bien.`;
+    annoncer(partie, texte, parole('Cette nuit, on a entendu du bruit dans une maison du village, mais son habitant semble aller bien.', texte));
   }
   if (jeu.corbeauCible && j(partie, jeu.corbeauCible)?.vivant) {
-    annoncer(partie, `Le Corbeau s'est posé sur la maison de ${j(partie, jeu.corbeauCible).nom} : un vote de plus contre ${estElle(j(partie, jeu.corbeauCible)) ? 'elle' : 'lui'} aujourd'hui.`);
+    const texte = `Le Corbeau s'est posé sur la maison de ${j(partie, jeu.corbeauCible).nom} : un vote de plus contre ${estElle(j(partie, jeu.corbeauCible)) ? 'elle' : 'lui'} aujourd'hui.`;
+    annoncer(partie, texte, parole('Le Corbeau s’est posé sur une maison du village : un vote de plus contre son habitant aujourd’hui.', texte));
   }
   apresMorts(partie, ctx.morts);
 }
@@ -604,13 +637,13 @@ function apresMorts(partie, morts) {
       if (x.etat === 'sain') jeu.fanatiquesEnAttente.push(x.token);
       else {
         const cibles = vivants(partie).map((y) => y.token);
-        if (cibles.length) urgentes.push({ type: 'emporte', acteurs: [x.token], cibles, voix: `${x.nom} était le Fanatique. ${estElle(x) ? 'Elle emporte quelqu’un avec elle' : 'Il emporte quelqu’un avec lui'} dans la tombe.`, consigne: 'Choisis le joueur que tu emportes dans la tombe.' });
+        if (cibles.length) urgentes.push({ type: 'emporte', acteurs: [x.token], cibles, voix: [parole('Le Fanatique n’a pas dit son dernier mot.', `${x.nom} était le Fanatique.`), `${estElle(x) ? 'Elle emporte quelqu’un avec elle' : 'Il emporte quelqu’un avec lui'} dans la tombe.`], consigne: 'Choisis le joueur que tu emportes dans la tombe.' });
       }
     }
     if (jeu.maire === x.token) {
       const cibles = vivants(partie).map((y) => y.token);
       jeu.maire = null;
-      if (cibles.length) urgentes.push({ type: 'succession', acteurs: [x.token], cibles, voix: `${x.nom} était ${estElle(x) ? 'la' : 'le'} Maire. ${ilElle(x, true)} désigne son successeur.`, consigne: 'Désigne ton successeur au poste de Maire.' });
+      if (cibles.length) urgentes.push({ type: 'succession', acteurs: [x.token], cibles, voix: [parole('Le Maire est mort. Avant de partir, il désigne son successeur.', `${x.nom} était ${estElle(x) ? 'la' : 'le'} Maire. ${ilElle(x, true)} désigne son successeur.`)], consigne: 'Désigne ton successeur au poste de Maire.' });
     }
   }
   if (jeu.eclipse) {
@@ -693,7 +726,7 @@ function clotureVote(partie, e) {
     annoncer(partie, `${j(partie, elu).nom} est élu${fem(j(partie, elu))} Maire${pool.length > 1 ? ' (égalité départagée au hasard)' : ''}.`);
     // Ben (25/12) : la carte de l'élu vient au centre de la table, grandit, et on l'annonce.
     jeu.file.unshift({ type: 'maire', acteurs: [], joueur: elu, egaliteHasard: pool.length > 1, duree: 6500,
-      voixPlus: { delai: 1500, texte: `${j(partie, elu).nom} est élu${fem(j(partie, elu))} Maire du village.` } });
+      voixPlus: { delai: 1500, texte: [parole('Le village a un nouveau Maire.', `${j(partie, elu).nom} est élu${fem(j(partie, elu))} Maire du village.`)] } });
     suivante(partie);
     return;
   }
@@ -748,7 +781,7 @@ function condamner(partie, token) {
   jeu.condamne = token;
   const suite = [];
   if (servante && servante.token !== token) {
-    suite.push({ type: 'servante', acteurs: [servante.token], cibles: [], duree: 10000, voix: `${x.nom} est condamné${fem(x)}. Avant que sa carte soit retournée, la Servante peut se dévoiler pour prendre sa place.`, consigne: `Veux-tu te dévoiler et reprendre le rôle de ${x.nom} ?`, optionnel: true });
+    suite.push({ type: 'servante', acteurs: [servante.token], cibles: [], duree: 10000, voix: [parole('Le village a rendu son verdict.', `${x.nom} est condamné${fem(x)}.`), 'Avant que sa carte soit retournée, la Servante peut se dévoiler pour prendre sa place.'], consigne: `Veux-tu te dévoiler et reprendre le rôle de ${x.nom} ?`, optionnel: true });
   }
   suite.push({ type: 'execution' });
   jeu.file.unshift(...suite);
@@ -762,6 +795,7 @@ function executer(partie, servanteUtilisee) {
   const egalite = jeu.egaliteTranchee;
   jeu.egaliteTranchee = null;
   jeu.annonces = [];
+  jeu.paroles = [];
   if (servanteUtilisee) {
     // La Servante reprend le rôle : pas de passation à la Succube.
     x.vivant = false;
@@ -781,7 +815,8 @@ function executer(partie, servanteUtilisee) {
     // Ben (25/12) : la voix et l'écran disent la même chose.
     const phrase = `${servante.nom} se dévoile : c'était la Servante ! ${ilElle(servante, true)} reprend le rôle de ${x.nom}, qui meurt sans révéler sa carte.`;
     jeu.file.unshift({ type: 'revelation', joueur: x.token, carte: 'servante', etat: null, nomRole: 'la Servante', duree: 9000,
-      titre: 'La Servante se dévoile', phrase, sansAnnonce: true, voix: phrase });
+      titre: 'La Servante se dévoile', phrase, sansAnnonce: true,
+      voix: [parole('La Servante se dévoile ! Elle reprend le rôle du condamné, qui meurt sans révéler sa carte.', phrase)] });
   } else {
     annoncer(partie, `${x.nom} meurt. ${revelation(partie, x)}`);
     const eclipse = jeu.eclipse;
@@ -789,7 +824,7 @@ function executer(partie, servanteUtilisee) {
     const etat = jeu.reglages.revelerEtatALaMort ? x.etat : null;
     const succube = eclipse ? partie.joueurs.find((y) => y.vivant && y.role === 'necromancien') : null;
     const rev = { type: 'revelation', joueur: x.token, carte: carteDe(x), etat, nomRole: nomRole(x), duree: eclipse ? 16000 : 9000, eclipse: !!succube,
-      voix: `${x.nom} est mort${fem(x)}. C'était ${nomRole(x)}${etat ? `, ${motEtat(x, etat)}.` : '.'}${succube ? ` ${TEXTE_ECLIPSE}` : ''}` };
+      voix: [parole('Le village a éliminé l’un des siens.', `${x.nom} est mort${fem(x)}.`), ...parolesVictime(partie, x), ...(succube ? [TEXTE_ECLIPSE] : [])] };
     if (egalite) jeu.file.unshift({ ...rev, egalite, titre: 'Le Maire a tranché', voix: 'Le Maire a tranché.', voixPlus: { texte: rev.voix, delai: 3600 }, duree: rev.duree + 2500 });
     else jeu.file.unshift(rev);
   }
@@ -830,7 +865,7 @@ function suivante(partie) {
     jeu.file = [];
     const commentNecro = jeu.vainqueur === 'village' ? mortDuNecro(partie) : null;
     jeu.courant = nouvelleEtape(jeu, { type: 'fin', acteurs: [], vainqueur: jeu.vainqueur, commentNecro,
-      voix: jeu.vainqueur === 'village' ? `${commentNecro || 'Le Nécromancien est mort.'} Le village a gagné !` : 'Tout le village est infecté. Le Nécromancien a gagné !' });
+      voix: jeu.vainqueur === 'village' ? [parole('Le Nécromancien est mort.', commentNecro || undefined), 'Le village a gagné !'] : 'Tout le village est infecté. Le Nécromancien a gagné !' });
     partie.joueurs.forEach((x) => { x.revele = true; });
     return;
   }
@@ -858,7 +893,7 @@ function suivante(partie) {
   if (item.type === 'matin') {
     preparerMatin(partie);
     if (verifierVictoire(partie)) return suivante(partie);
-    jeu.courant = nouvelleEtape(jeu, { type: 'matin', acteurs: [], annonces: [...jeu.annonces], voix: jeu.annonces.join(' ') });
+    jeu.courant = nouvelleEtape(jeu, { type: 'matin', acteurs: [], annonces: [...jeu.annonces], voix: [...(jeu.paroles || jeu.annonces)] });
     // Puis la journée : élection du Maire le premier jour, débat, vote.
     const jour = [];
     if (jeu.jour === 1 && !jeu.maire) jour.push({ type: 'election' });
@@ -868,6 +903,7 @@ function suivante(partie) {
   }
   if (item.type === 'election' || item.type === 'vote') {
     jeu.annonces = [];
+    jeu.paroles = [];
     jeu.courant = nouvelleEtape(jeu, etapeVote(partie, item.type));
     return;
   }
@@ -904,14 +940,10 @@ function suivante(partie) {
   }
   if (item.type === 'revelation' && !item.voixPlus && !item.sansAnnonce && item.voix) {
     // Ben (25/12) : le rôle du mort est annoncé quand il apparaît à l'écran, pas avant que la carte se retourne.
-    const texte = item.voix;
-    if (item.phrase && texte.startsWith(item.phrase)) {
-      item.voix = item.phrase;
-      item.voixPlus = { texte: texte.slice(item.phrase.length).trim(), delai: 3200 };
-    } else {
-      item.voix = null;
-      item.voixPlus = { texte, delai: 3200 };
-    }
+    // La première parole (l'action) accompagne la phrase déjà affichée ; la victime attend sa carte.
+    const [action, ...victime] = [item.voix].flat();
+    item.voix = item.phrase ? [action] : null;
+    item.voixPlus = { texte: item.phrase ? victime : [action, ...victime], delai: 3200 };
   }
   jeu.courant = nouvelleEtape(jeu, item);
 }

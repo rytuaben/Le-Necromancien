@@ -2,7 +2,7 @@
 // Synthétisés avec WebAudio en attendant d'éventuels sons créés par Ben.
 
 let ctx = null;
-function contexte() {
+export function contexte() {
   if (!ctx) {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;

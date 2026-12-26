@@ -4,6 +4,7 @@ import * as H from '../js/hote.js';
 import * as M from '../js/moteur.js';
 import { choixBot } from '../js/bots.js';
 import { compositionProposee } from '../js/roles.js';
+import { PHRASES, normaliser } from '../js/phrases.js';
 
 function rng(graine) {
   let s = graine >>> 0;
@@ -213,4 +214,31 @@ test('égalité entre un joueur et le vote blanc : le Maire tranche, il peut cho
   assert.equal(p.jeu.courant.blancPossible, true);
   assert.ok(M.repondre(p, maire, { cibles: [], blanc: true }).ok);
   assert.equal(p.joueurs.filter((x) => x.vivant).length, vivants);
+});
+
+test('chaque parole sans prénom du narrateur est dans la liste à enregistrer, et ne nomme personne', () => {
+  const connues = new Set(PHRASES.map(([, texte]) => normaliser(texte)));
+  const vues = new Set();
+  for (let g = 1; g <= 400; g++) {
+    const p = partieDeBots(6 + (g % 13), g);
+    const etapes = new Set();
+    const hasard = rng(g * 11);
+    for (let i = 0; i < 3000; i++) {
+      const e = p.jeu.courant;
+      if (!etapes.has(e.id)) {
+        etapes.add(e.id);
+        for (const x of [e.voix, e.voixPlus?.texte].flat().filter((y) => y && typeof y === 'object')) {
+          assert.ok(connues.has(normaliser(x.dire)), `absente de phrases.js : ${x.dire}`);
+          assert.ok(x.sinon && !/undefined|null/.test(x.sinon), x.sinon);
+          vues.add(normaliser(x.dire));
+        }
+      }
+      if (e.type === 'fin') break;
+      const t = (e.acteurs || []).find((y) => e.reponses[y] === undefined);
+      const r = t ? choixBot(p, t, hasard) : null;
+      if (r === null) M.avancer(p); else M.repondre(p, t, r);
+    }
+  }
+  const absentes = PHRASES.filter(([n, texte]) => Number(n) >= 43 && !vues.has(normaliser(texte))).map(([n]) => n);
+  console.log('paroles jamais entendues en simulation :', absentes.join(' ') || 'aucune');
 });
