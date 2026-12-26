@@ -798,3 +798,19 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 @keyframes corbeau-vote { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: none; } }
 .corbeau-arrive.sans-anim .corbeau-pose, .corbeau-arrive.sans-anim .aile-vol, .corbeau-arrive.sans-anim .aile-pliee, .corbeau-arrive.sans-anim .avatar, .corbeau-arrive.sans-anim .voix-corbeau { animation: none; }
 @media (prefers-reduced-motion: reduce) { .corbeau-arrive .corbeau-pose, .corbeau-arrive .aile-vol, .corbeau-arrive .aile-pliee, .corbeau-arrive .avatar, .corbeau-arrive .voix-corbeau { animation: none; } }
+
+/* Mort d'un joueur (Ben, 26/12), à partir de --t : la place garde son avatar, puis montre la carte ;
+   le jeton va du verso à l'état en vie, puis fait un tour sur lui-même et devient le jeton mort. */
+.jeton-mort.revele .retournement, .jeton3d.meurt .retournement { transition: none; animation: retourne-jeton .9s cubic-bezier(.3,.7,.3,1.1) calc(var(--t) + 1.6s) both, tour-jeton 1.2s linear calc(var(--t) + 3.2s) forwards, vacille 9s ease-in-out calc(var(--t) + 4.5s) infinite; }
+.jeton-mort .devient-mort, .jeton3d.meurt .devient-mort { opacity: 0; animation: devient-visible .05s linear calc(var(--t) + 4.1s) forwards; }
+.jeton-mort .retournement, .jeton-vote .retournement { display: block; }
+.avant-mort { position: absolute; inset: 0; animation: disparait .5s ease var(--t) both; }
+.village-place.mort .avant-mort .avatar { filter: none; }
+.village-place[data-anim^="mort-"] .visuel-place > img:first-child { animation: deuil 1.2s ease calc(var(--t) + 1.1s) both; }
+.village-place[data-anim^="mort-"] .role-place { animation: apparait .5s ease calc(var(--t) + 1.6s) both; }
+.sans-anim .avant-mort { opacity: 0; }
+.sans-anim .jeton3d.meurt .retournement { transform: rotateY(180deg); }
+.sans-anim .jeton3d.meurt .devient-mort, .sans-anim .jeton-mort .devient-mort { opacity: 1; }
+.village-place[data-anim^="mort-"] .nom-place { animation: barre-nom .4s ease calc(var(--t) + 1.1s) both; }
+@keyframes barre-nom { from { text-decoration-color: transparent; } }
+.depouillement.sans-anim .rang.condamne .jeton-vote .recto, .tranche.sans-anim .jeton-vote .recto { filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
