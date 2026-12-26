@@ -1,7 +1,7 @@
 // Livret des règles et des rôles (Ben, 26/12) : ouvert avant la partie, pendant la journée,
 // et à tout moment pour les morts. Il vit hors du rendu de l'app pour ne jamais être redessiné.
 
-import { ROLES, imageRole } from './roles.js?v=0.11.0';
+import { ROLES, imageRole } from './roles.js?v=0.11.1';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 

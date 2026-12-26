@@ -13,7 +13,13 @@ import numpy as np
 
 SPECIAUX = {
     '02 mort pendant la nuit': 'lever-mort',
-    'annonce des résultats 1re nuit': 'matin-1',
+    'annonce des résultats 1re nuit': 'vote-resultat-1',
+    'résultats des votes': 'vote-ecoule',
+    'résultats vote a': '39b',
+    'révélation du choix du maire': '40b',
+    '03 suite': 'garde-suite',
+    '07 suite fille de joie': 'necromancien-fille',
+    '09 suite': 'necromancien-dodo',
     '07 suite succube': 'necromancien-succube',
     '10 (1re nuit)': 'ermite-1',
     '10 (2e nuit)': 'ermite-2',
@@ -24,7 +30,7 @@ SPECIAUX = {
     '21 (suite première nuit)': 'savant-fou-suite',
     '23 (suite 1er réveil)': 'corbeau-suite',
     '25 (suite 1er réveil)': 'aveugle-suite',
-    '70 (si Devo debla servante)': 'servante-devoilee',
+    '70 (si Devo debla servante)': '52b',
     'annonce 2 minutes avant la clôture du vote': 'vote-120',
     'annonce 1 minutes avant la clôture du vote': 'vote-60',
     'annonce 30 secondes avant la clôture du vote': 'vote-30',
@@ -80,12 +86,13 @@ def main():
     sources = [f for d in sys.argv[1:] for f in Path(d).iterdir() if f.suffix.lower() in ('.aac', '.m4a', '.mp3', '.ogg', '.wav')]
     for f in sorted(sources, key=lambda f: f.stem):
         nom = unicodedata.normalize('NFC', f.stem)
-        m = re.fullmatch(r'(\d\d)([a-z]?)', nom)
+        nom_final = SPECIAUX.get(nom, nom)
+        m = re.fullmatch(r'(\d\d)([a-z]?)', nom_final)
         cle = m[1] if m else SPECIAUX.get(nom)
         if not cle:
             inconnus.append(nom)
             continue
-        sortie = f'{nom if m else cle}.mp3'
+        sortie = f'{nom_final}.mp3'
         x = lire(f)
         y = couper(x)
         gain = ecrire(y, dest / sortie)
