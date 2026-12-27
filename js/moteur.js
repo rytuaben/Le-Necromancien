@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.11.13';
+import { ROLE_PAR_ID } from './roles.js?v=0.11.14';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -150,7 +150,7 @@ function commencerNuit(partie) {
   // Ben : l'Aveugle, puis le Corbeau en tout dernier.
   if (compo.has('aveugle')) plan.push({ cle: 'aveugle' });
   if (compo.has('corbeau')) plan.push({ cle: 'corbeau' });
-  plan.push({ type: 'voix', texte: 'Le jour se lève sur le village.', lever: true, duree: 3000 });
+  plan.push({ type: 'voix', texte: 'Le jour se lève sur le village.', lever: true, duree: 1500 });
   plan.push({ type: 'matin' });
   jeu.file = plan;
   suivante(partie);
