@@ -7,7 +7,7 @@ export const ROLES = [
     nom: 'Nécromancien',
     classe: 'Démoniaque',
     unique: true,
-    pouvoir: "Chaque nuit, tu infectes un joueur sain (deux la première nuit). Tu gagnes quand tous les vivants sont infectés. Si tu meurs, ta Succube peut reprendre ton rôle.",
+    pouvoir: "Chaque nuit, tu infectes un joueur sain. Un autre joueur, pris au hasard, commence la partie déjà infecté. Tu gagnes quand tous les vivants sont infectés. Si tu meurs, ta Succube peut reprendre ton rôle.",
   },
   {
     id: 'sorciere',

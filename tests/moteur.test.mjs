@@ -17,7 +17,7 @@ function partieDeBots(n, graine, compo) {
   H.fixerBots(p, n);
   p.composition = compo || compositionProposee(n);
   H.distribuer(p, rng(graine));
-  M.demarrerJeu(p);
+  M.demarrerJeu(p, { infecteAuDepart: false });
   return p;
 }
 
@@ -245,4 +245,41 @@ test('chaque parole sans prénom du narrateur est dans la liste à enregistrer, 
   const absentes = PHRASES.filter(([n, texte]) => Number(n) >= 43 && !vues.has(normaliser(texte))).map(([n]) => n);
   console.log('sons jamais entendus en simulation :', Object.keys(SONS).filter((c) => !sonsVus.has(c)).join(' ') || 'aucun');
   console.log('paroles jamais entendues en simulation :', absentes.join(' ') || 'aucune');
+});
+
+test('égalité entre plus de trois candidats : personne n’est condamné (Ben, 27/12)', async () => {
+  const H = await import('../js/hote.js');
+  const M = await import('../js/moteur.js');
+  const { choixBot } = await import('../js/bots.js');
+  const { compositionProposee } = await import('../js/roles.js');
+  const p = H.creerPartie('TEST', 'h', 'Ben'); H.fixerBots(p, 9); p.composition = compositionProposee(p.joueurs.length); H.distribuer(p); M.demarrerJeu(p);
+  for (let i = 0; i < 4000 && p.jeu.courant.type !== 'vote'; i++) {
+    const e = p.jeu.courant; const w = (e.acteurs || []).filter((t) => e.reponses[t] === undefined);
+    if (!w.length) { M.avancer(p); continue; } const r = choixBot(p, w[0]); if (r === null) { M.avancer(p); continue; } M.repondre(p, w[0], r);
+  }
+  const e = p.jeu.courant; assert.equal(e.type, 'vote');
+  const a = e.acteurs; const cibles = a.slice(0, 4);
+  // Chacun des 4 premiers reçoit le même nombre de votes (les votants ne votent pas pour eux-mêmes).
+  a.forEach((t, i) => M.repondre(p, t, i < 8 ? { cibles: [cibles[(i + 1) % 4]] } : { cibles: [], blanc: true }));
+  p.jeu.corbeauCible = null;
+  const vivantsAvant = p.joueurs.filter((x) => x.vivant).length;
+  M.avancer(p);
+  const dep = p.jeu.courant;
+  assert.equal(dep.type, 'depouillement');
+  assert.equal(dep.egaliteTotale, true);
+  M.avancer(p);
+  assert.notEqual(p.jeu.courant.type, 'departage');
+  assert.equal(p.joueurs.filter((x) => x.vivant).length, vivantsAvant);
+});
+
+test('un joueur commence infecté (jamais Fille de joie, Ermite ni Sorcière) ; le Nécromancien infecte un seul joueur la 1re nuit', () => {
+  for (let k = 0; k < 40; k++) {
+    const p = H.creerPartie('TEST', 'h', 'Hôte'); p.joueurs[0].estBot = true; H.fixerBots(p, 10);
+    p.composition = { necromancien: 1, 'fille-de-joie': 1, ermite: 1, sorciere: 1, garde: 1, villageois: 5 };
+    H.distribuer(p, rng(k)); M.demarrerJeu(p);
+    const infectes = p.joueurs.filter((x) => x.etat === 'infecte' && x.role !== 'necromancien');
+    assert.equal(infectes.length, 1);
+    assert.ok(!['fille-de-joie', 'ermite', 'sorciere'].includes(infectes[0].role));
+    if (k === 0) assert.equal(etapeRole(p, 'necromancien').nb, 1);
+  }
 });

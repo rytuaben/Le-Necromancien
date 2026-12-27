@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.9';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.9';
-import { avatar } from './profils.js?v=0.11.9';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.10';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.10';
+import { avatar } from './profils.js?v=0.11.10';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -414,6 +414,7 @@ function ecranDepouillement(vue, etape) {
       ${mort ? `<p class="annonce-vote" style="--d:${(T_RETOURNE + 4.6).toFixed(2)}s">C'était <strong>${esc(mort.nomRole)}</strong>${mort.etat ? `, <strong>${accordEtat(mort.etat, jm?.pronom === 'elle')}</strong>` : ''}.</p>` : ''}
       ${mort?.eclipse ? `<p class="annonce-vote eclipse" style="--d:${(T_RETOURNE + 5.8).toFixed(2)}s">Une mystérieuse éclipse plonge le village dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien a transmis tous ses pouvoirs à sa Succube. La partie continue.</p>` : ''}
       ${d.blancGagne ? `<p class="grand annonce-vote" style="--d:${(t1 + 2).toFixed(2)}s">Le vote blanc l’emporte : personne n’est condamné.</p>` : ''}
+      ${d.egaliteTotale ? `<p class="grand annonce-vote" style="--d:${(t1 + 2).toFixed(2)}s">Égalité entre plus de trois : comme un vote blanc, personne n’est condamné.</p>` : ''}
       ${lignesAutres ? `<div class="autres-votes" style="--d:${tAutres}s"><p class="titre-rang">Détail des votes</p><ul>${lignesAutres}</ul></div>` : ''}
     </section>`;
 }

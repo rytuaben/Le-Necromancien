@@ -798,8 +798,8 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 .jetons .jeton3d.jeton-carte { width: 40px; flex: none; }
 .jetons .jeton3d img { animation: none !important; width: 100% !important; height: 100% !important; }
 @keyframes retourne-vite { 0% { transform: translateY(0) rotateY(0); } 50% { transform: translateY(-14%) rotateY(100deg); } 100% { transform: translateY(0) rotateY(180deg); } }
-.ma-carte .description.visible .jeton-carte .retournement { animation: retourne-vite .45s cubic-bezier(.3,.7,.3,1.1) .12s both, vacille 9s ease-in-out .6s infinite; }
-.ma-carte .description.visible .jeton-carte:nth-child(2) .retournement { animation-delay: .22s, .7s; }
+.ma-carte .description.visible .jeton-carte .retournement { animation: retourne-vite .45s cubic-bezier(.3,.7,.3,1.1) .5s both, vacille 9s ease-in-out 1s infinite; }
+.ma-carte .description.visible .jeton-carte:nth-child(2) .retournement { animation-delay: .6s, 1.1s; }
 /* Œil des morts (Ben, 27/12) : les paupières s'ouvrent et se resserrent lentement, le regard erre davantage. */
 .oeil.mort .paupiere.haut { animation: mort-paupiere-haut 7s ease-in-out infinite; }
 .oeil.mort .paupiere.bas { animation: mort-paupiere-bas 7s ease-in-out infinite; }
@@ -807,3 +807,15 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 @keyframes mort-paupiere-bas { 0%, 100% { transform: translateY(33px); } 45% { transform: translateY(36px); } 70% { transform: translateY(30px); } }
 .oeil.mort .regard { animation: mort-regard-erre 11s ease-in-out infinite; }
 @keyframes mort-regard-erre { 0%, 100% { transform: translate(-4px, 1px); } 22% { transform: translate(3px, 2.5px); } 48% { transform: translate(5px, -1px); } 71% { transform: translate(-2px, 3px); } 86% { transform: translate(-5px, 0); } }
+/* Performances (Ben, 27/12 : baisses de fps sur téléphone) : les petits jetons (cercle du village, fin de
+   partie, ma carte, état de la nuit) ne vacillent plus en continu ; seuls les grands jetons mis en avant
+   le font. Chaque jeton 3D compte 8 calques : une douzaine qui bougent sans arrêt surchargent la carte graphique. */
+.jeton3d.visible.jeton-place .retournement, .jeton3d.visible.recap-jeton .retournement, .jeton3d.cache .retournement { animation: none; }
+.jeton3d.se-retourne.jeton-place .retournement, .jeton3d.se-retourne.recap-jeton .retournement, .mon-etat .jeton3d.se-retourne .retournement { animation: retourne-jeton .9s cubic-bezier(.3,.7,.3,1.1) var(--d, .3s) both; }
+.sans-anim .jeton3d.se-retourne.jeton-place .retournement, .sans-anim .jeton3d.se-retourne.recap-jeton .retournement { animation: none; transform: rotateY(180deg); }
+.jeton3d.meurt .retournement { animation: retourne-jeton .9s cubic-bezier(.3,.7,.3,1.1) calc(var(--t) + 1.6s) both, tour-jeton 1.2s linear calc(var(--t) + 3.2s) forwards; }
+.sans-anim .jeton3d.meurt .retournement { animation: none; }
+.ma-carte .description.visible .jeton-carte .retournement { animation: retourne-vite .45s cubic-bezier(.3,.7,.3,1.1) .5s both; }
+.ma-carte .description.visible .jeton-carte:nth-child(2) .retournement { animation-delay: .6s; }
+/* Les ombres portées (filtres) ne sont pas recalculées par la carte graphique : on les retire des faces des jetons 3D. */
+.jeton3d .face, .retournement:has(.cote) .face { filter: none !important; }
