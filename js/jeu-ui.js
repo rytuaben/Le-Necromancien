@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.16';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.16';
-import { avatar } from './profils.js?v=0.11.16';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.17';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.17';
+import { avatar } from './profils.js?v=0.11.17';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -469,11 +469,32 @@ function ecranTranche(vue, etape) {
   }).join('');
   const jm = vue.joueurs[r.joueur];
   return `
-    <section class="panneau centre tranche ${pret ? '' : 'en-attente'}" ${pret ? `data-anim="tranche-${etape.id}"` : ''}>
+    <section class="panneau centre tranche ${r.dejaCentre ? 'deja-centre' : ''} ${pret ? '' : 'en-attente'}" ${pret ? `data-anim="tranche-${etape.id}"` : ''}>
       <h2>${esc(r.titre || 'Le Maire a tranché')}</h2>
       <div class="rangee-egalite grande">${cartes}</div>
       <p class="annonce-vote" style="--d:6.8s">C'était <strong>${esc(r.nomRole)}</strong>${r.etat ? `, <strong>${accordEtat(r.etat, jm?.pronom === 'elle')}</strong>` : ''}.</p>
       ${r.eclipse ? '<p class="annonce-vote eclipse" style="--d:8s">Une mystérieuse éclipse plonge le village dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien a transmis tous ses pouvoirs à sa Succube. La partie continue.</p>' : ''}
+    </section>`;
+}
+
+// Ben (27/12) : le choix du Maire reste affiché pendant que la Servante décide : la carte choisie
+// vient au centre, face cachée ; elle ne se retourne qu'ensuite (ecranTranche, déjà au centre).
+function ecranChoixMaire(vue, etape) {
+  const c = etape.choixMaire;
+  const k = c.egalite.length;
+  const pret = !!etape.debut;
+  const cartes = c.egalite.map((id, i) => {
+    const j = vue.joueurs[id];
+    const x = (i - (k - 1) / 2) * ECART_EGALITE;
+    if (id !== c.joueur) return `<div class="carte-egalite ecartee" style="left:calc(50% + ${x}px - 40px);--x:${x}px">${avatar(j.nom, j.profil)}<span class="nom-vote">${esc(j.nom)}</span></div>`;
+    return `<div class="carte-egalite elue" style="left:calc(50% - 40px);--x:${x}px">
+      <div class="carte-vote"><div class="retournement"><div class="face verso-avatar">${avatar(j.nom, j.profil)}</div></div></div>
+      <span class="nom-vote">${c.joueur === vue.moi?.id ? 'Toi' : esc(j.nom)}</span></div>`;
+  }).join('');
+  return `
+    <section class="panneau centre tranche choix-maire ${pret ? '' : 'en-attente'}" ${pret ? `data-anim="choix-maire-${etape.id}"` : ''}>
+      <h2>Le Maire a tranché</h2>
+      <div class="rangee-egalite grande">${cartes}</div>
     </section>`;
 }
 
@@ -568,6 +589,12 @@ function ecranJour(vue, etape, selection, debut) {
         <p class="grand">${etape.votants} / ${etape.total} votes</p>
         ${listeCibles(vue, [], selection, 0)}
       </section>`;
+  }
+  if (etape.type === 'servante' && etape.choixMaire) {
+    const choix = etape.monTour
+      ? `<section class="panneau centre"><h2>Servante</h2>${minuteur(etape)}<p>${esc(etape.consigne)}</p><button class="btn" data-action="servante">Me dévoiler et prendre son rôle</button></section>`
+      : `<section class="panneau centre"><p class="note">Un instant…</p>${minuteur(etape)}</section>`;
+    return ecranChoixMaire(vue, etape) + choix;
   }
   if (etape.type === 'servante' && etape.depouillement) {
     // Le résumé du vote reste affiché (figé), la Servante a son choix en dessous.

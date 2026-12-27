@@ -845,3 +845,9 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 .ma-carte .description.visible .jetons .jeton3d.jeton-carte { animation: depose-jeton 0.45s cubic-bezier(.2, .9, .3, 1.25) both; }
 .ma-carte .description.visible .jeton-carte .retournement { animation: retourne-vite .45s cubic-bezier(.3,.7,.3,1.1) .6s both; }
 .ma-carte .description.visible .jeton-carte:nth-child(2) .retournement { animation-delay: .7s; }
+/* Ben (27/12) : choix du Maire affiché pendant le tour de la Servante (carte au centre, face cachée),
+   puis la révélation repart de là, sans refaire le déplacement. */
+.tranche.choix-maire .retournement { animation: none !important; transform: none; }
+.tranche.choix-maire { padding-bottom: 40px; }
+.tranche.deja-centre .carte-egalite.ecartee, .tranche.en-attente.deja-centre .carte-egalite.ecartee { animation: none; opacity: 0; }
+.tranche.deja-centre .carte-egalite.elue, .tranche.en-attente.deja-centre .carte-egalite.elue { animation: none; transform: scale(1.9); }
