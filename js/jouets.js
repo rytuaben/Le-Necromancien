@@ -8,7 +8,7 @@ const reduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const INTERDIT = 'button, a, input, select, label, [data-action], [data-glisser]';
 // Cartes et jetons épais : on les incline sous le doigt, comme dans les jeux de cartes numériques.
 const INCLINABLES = '.mini-carte, .carte-mort, .carte-vote, .carte-decouverte, .voyage, .jeton-mort, .jeton-vote, .jeton-decouvert, .jeton3d, .recap-carte, .visuel-place';
-// Jetons plats (images) et avatars autour de la table : ils sautillent.
+// Jetons plats (images) et avatars autour de la table : ils sautent.
 const SAUTEURS = 'img[src*="jetons/"]:not(.face), .siege .avatar, .siege > img';
 
 const anim = (el, images, options) => el.animate(images, { composite: 'add', ...options });
@@ -43,6 +43,7 @@ function lacher(e) {
   const { el, a, t, debut } = prise;
   prise = null;
   a.cancel();
+  if (performance.now() - debut < 260 && el.matches('.jeton-mort, .jeton-vote, .jeton-decouvert, .jeton3d')) { chuter(el); return; }
   // Retour élastique : la carte dépasse un peu sa position de repos, puis s'y pose.
   const rebond = (k, s) => transformation({ rx: t.rx * k, ry: t.ry * k }, s);
   anim(el, [
@@ -51,36 +52,57 @@ function lacher(e) {
     { transform: rebond(0.18, 0.99), offset: 0.65 },
     { transform: rebond(0, 1) },
   ], { duration: 650, easing: 'ease-out' });
-  // Simple tapotement sur un jeton épais : il saute et fait un tour sur lui-même (on voit sa tranche).
-  if (performance.now() - debut < 260 && el.matches('.jeton-mort, .jeton-vote, .jeton-decouvert, .jeton3d')) {
-    const r = el.querySelector('.retournement');
-    if (r) {
-      const sens = Math.random() < 0.5 ? -1 : 1;
-      anim(r, [
-        { transform: 'translateY(0) rotateY(0) rotateX(0)' },
-        { transform: `translateY(-38%) rotateY(${180 * sens}deg) rotateX(14deg)`, offset: 0.5 },
-        { transform: `translateY(0) rotateY(${360 * sens}deg) rotateX(0)`, offset: 0.85 },
-        { transform: `translateY(-4%) rotateY(${360 * sens}deg) rotateX(0)`, offset: 0.93 },
-        { transform: `translateY(0) rotateY(${360 * sens}deg) rotateX(0)` },
-      ], { duration: 850, easing: 'cubic-bezier(.3,.6,.4,1)' });
-    }
-  }
 }
 
-// Jeton plat ou avatar : petit saut, rotation au hasard, écrasement à l'atterrissage.
-function sautiller(el) {
-  // Jeton plat : il tourne aussi sur lui-même en 3D pendant le saut.
-  if (el.matches('img[src*="jetons/"]')) {
+// Un jeton face cachée (ou pas encore révélé) ne tourne jamais : son tour montrerait l'autre face.
+function faceVisible(el) {
+  if (el.matches('img')) return true;
+  if (el.matches('.cache, .jeton-mort:not(.revele)')) return false;
+  const r = el.querySelector('.retournement');
+  return !!r && r.getAnimations().every((a) => !/^(retourne|tour)/.test(a.animationName || '') || a.playState === 'finished');
+}
+
+// Jeton touché (Ben, 26/12) : il se soulève de 1 ou 2 cm, retombe à plat sur
+// la table, claque d'un bord sur l'autre, et reste posé un peu à côté, un peu tourné.
+const poses = new WeakMap(); // où chaque jeton s'est posé après sa dernière chute
+function chuter(el) {
+  // De temps en temps, un jeton déjà face visible saute plus haut et fait un tour sur lui-même.
+  const tour = faceVisible(el) && Math.random() < 1 / 3;
+  const duree = tour ? 900 : 620;
+  const saut = tour ? 1.8 : 0.75;
+  const de = poses.get(el) || { x: 0, y: 0, z: 0, a: null };
+  // Le décalage reste petit et borné : le jeton ne s'éloigne jamais de sa place.
+  const loin = (ancien, max, pas) => { const v = ancien + hasard(pas * 0.5, pas) * (Math.random() < 0.5 ? -1 : 1); return Math.abs(v) > max ? ancien - Math.sign(ancien) * hasard(pas * 0.5, pas) : v; };
+  const vers = { x: loin(de.x, 7, 6), y: loin(de.y, 7, 6), z: loin(de.z, 11, 9) };
+  // Axe du claquement : le bord qui touche la table en premier.
+  const angle = hasard(0, 2 * Math.PI);
+  const ax = Math.cos(angle).toFixed(3), ay = Math.sin(angle).toFixed(3);
+  // k : avancement du déplacement ; h : hauteur ; b : bascule en degrés.
+  const pose = (k, h, b, offset, easing) => ({
+    transform: `perspective(400px) translate(${(de.x + (vers.x - de.x) * k).toFixed(2)}%, ${(de.y + (vers.y - de.y) * k - h * 14).toFixed(2)}%) scale(${(1 + h * 0.16).toFixed(3)}) rotateZ(${(de.z + (vers.z - de.z) * k).toFixed(2)}deg) rotate3d(${ax}, ${ay}, 0, ${b}deg)`,
+    filter: `drop-shadow(0 ${(h * 9).toFixed(1)}px ${(h * 5).toFixed(1)}px rgba(0, 0, 0, ${(h * 0.5).toFixed(2)}))`,
+    offset, ...(easing ? { easing } : {}),
+  });
+  de.a?.cancel();
+  const a = anim(el, [
+    pose(0, 0, 0, 0, 'cubic-bezier(.2,.7,.4,1)'),
+    pose(0.4, saut, 10, 0.21, 'cubic-bezier(.6,0,.9,.5)'),
+    pose(0.7, 0, 6, 0.37, 'ease-out'), // un bord touche
+    pose(0.9, 0.12, -20, 0.55, 'ease-in'), // l'autre bord se soulève : le temps fort de la vidéo de Ben
+    pose(1, 0, 4, 0.75, 'ease-in-out'),
+    pose(1, 0, -3, 0.87, 'ease-in-out'),
+    pose(1, 0, 0, 1),
+  ], { duration: duree, fill: 'forwards' });
+  if (tour) {
     const sens = Math.random() < 0.5 ? -1 : 1;
-    anim(el, [
-      { transform: 'perspective(400px) translateY(0) rotateY(0) rotateX(0)' },
-      { transform: `perspective(400px) translateY(-35%) rotateY(${120 * sens}deg) rotateX(18deg)`, offset: 0.4 },
-      { transform: `perspective(400px) translateY(0) rotateY(${360 * sens}deg) rotateX(0)`, offset: 0.8 },
-      { transform: `perspective(400px) translateY(-5%) rotateY(${360 * sens}deg) rotateX(0)`, offset: 0.9 },
-      { transform: `perspective(400px) translateY(0) rotateY(${360 * sens}deg) rotateX(0)` },
-    ], { duration: 800, easing: 'cubic-bezier(.3,.6,.4,1)' });
-    return;
+    anim(el.querySelector('.retournement') || el, [{ transform: 'rotateY(0)' }, { transform: `rotateY(${360 * sens}deg)` }], { duration: duree * 0.42, easing: 'cubic-bezier(.3,.3,.6,1)' });
   }
+  poses.set(el, { ...vers, a });
+}
+
+// Jeton plat : même chute que les jetons épais. Avatar : petit saut, rotation au hasard, écrasement à l'atterrissage.
+function sautiller(el) {
+  if (el.matches('img[src*="jetons/"]')) { chuter(el); return; }
   const z = hasard(-22, 22);
   anim(el, [
     { transform: 'translateY(0) rotate(0) scale(1, 1)' },

@@ -449,7 +449,7 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 
 /* Profils : initiale sur un dégradé diagonal, cadre noir comme les jetons */
 .avatar { width: 100%; aspect-ratio: 1; border-radius: 12%; border: max(2px, 4%) solid #000; box-sizing: border-box; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
-.avatar span { font-family: Georgia, "Times New Roman", serif; font-weight: bold; font-size: calc(var(--taille, 20cqw) * 0.55); line-height: 1; color: #ffd9b4; text-shadow: 0 2px 0 rgba(0,0,0,.55); }
+.avatar span { font-family: Georgia, "Times New Roman", serif; font-weight: bold; font-size: calc(var(--taille, min(20cqw, 80px)) * 0.55); line-height: 1; color: #ffd9b4; text-shadow: 0 2px 0 rgba(0,0,0,.55); }
 .siege.mort .avatar { filter: grayscale(1); }
 .decouverte .siege.vide .avatar { opacity: 0; }
 .choix-profil { display: grid; grid-template-columns: repeat(5, 56px); justify-content: space-between; row-gap: 10px; margin-top: 8px; }
@@ -772,3 +772,38 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 .livret-role strong { display: block; }
 .livret-classe { font-size: .8rem; color: var(--doux); }
 .livret-role p { margin: 4px 0 0; font-size: .9rem; }
+
+/* Jeton du Corbeau (Ben, 26/12) : il se dépose simplement sur la place de sa cible. */
+.table-ronde .place:has(.jeton-corbeau) { z-index: 3; }
+.siege .jeton-corbeau { position: absolute; left: -14%; top: -14%; width: 52%; height: auto; aspect-ratio: 1; object-fit: contain; rotate: -6deg; z-index: 2; pointer-events: none; }
+.visuel-place .jeton-corbeau { pointer-events: auto; }
+.corbeau-arrive .jeton-corbeau { animation: pose-jeton .5s cubic-bezier(.3,.7,.4,1) .4s both; }
+
+/* Mort d'un joueur (Ben, 26/12), à partir de --t : la place garde son avatar, puis montre la carte ;
+   le jeton va du verso à l'état en vie, puis fait un tour sur lui-même et devient le jeton mort. */
+.jeton-mort.revele .retournement, .jeton3d.meurt .retournement { transition: none; animation: retourne-jeton .9s cubic-bezier(.3,.7,.3,1.1) calc(var(--t) + 1.6s) both, tour-jeton 1.2s linear calc(var(--t) + 3.2s) forwards, vacille 9s ease-in-out calc(var(--t) + 4.5s) infinite; }
+.jeton-mort .devient-mort, .jeton3d.meurt .devient-mort { opacity: 0; animation: devient-visible .05s linear calc(var(--t) + 4.1s) forwards; }
+.jeton-mort .retournement, .jeton-vote .retournement { display: block; }
+.avant-mort { position: absolute; inset: 0; animation: disparait .5s ease var(--t) both; }
+.village-place.mort .avant-mort .avatar { filter: none; }
+.village-place[data-anim^="mort-"] .visuel-place > img:first-child { animation: deuil 1.2s ease calc(var(--t) + 1.1s) both; }
+.village-place[data-anim^="mort-"] .role-place { animation: apparait .5s ease calc(var(--t) + 1.6s) both; }
+.sans-anim .avant-mort { opacity: 0; }
+.sans-anim .jeton3d.meurt .retournement { transform: rotateY(180deg); }
+.sans-anim .jeton3d.meurt .devient-mort, .sans-anim .jeton-mort .devient-mort { opacity: 1; }
+.village-place[data-anim^="mort-"] .nom-place { animation: barre-nom .4s ease calc(var(--t) + 1.1s) both; }
+@keyframes barre-nom { from { text-decoration-color: transparent; } }
+.depouillement.sans-anim .rang.condamne .jeton-vote .recto, .tranche.sans-anim .jeton-vote .recto { filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+/* Ma carte (Ben, 27/12) : quand on la consulte, le jeton d'état apparaît face cachée puis se retourne très vite. */
+.jetons .jeton3d.jeton-carte { width: 40px; flex: none; }
+.jetons .jeton3d img { animation: none !important; width: 100% !important; height: 100% !important; }
+@keyframes retourne-vite { 0% { transform: translateY(0) rotateY(0); } 50% { transform: translateY(-14%) rotateY(100deg); } 100% { transform: translateY(0) rotateY(180deg); } }
+.ma-carte .description.visible .jeton-carte .retournement { animation: retourne-vite .45s cubic-bezier(.3,.7,.3,1.1) .12s both, vacille 9s ease-in-out .6s infinite; }
+.ma-carte .description.visible .jeton-carte:nth-child(2) .retournement { animation-delay: .22s, .7s; }
+/* Œil des morts (Ben, 27/12) : les paupières s'ouvrent et se resserrent lentement, le regard erre davantage. */
+.oeil.mort .paupiere.haut { animation: mort-paupiere-haut 7s ease-in-out infinite; }
+.oeil.mort .paupiere.bas { animation: mort-paupiere-bas 7s ease-in-out infinite; }
+@keyframes mort-paupiere-haut { 0%, 100% { transform: translateY(-14px); } 45% { transform: translateY(-19px); } 70% { transform: translateY(-12px); } }
+@keyframes mort-paupiere-bas { 0%, 100% { transform: translateY(33px); } 45% { transform: translateY(36px); } 70% { transform: translateY(30px); } }
+.oeil.mort .regard { animation: mort-regard-erre 11s ease-in-out infinite; }
+@keyframes mort-regard-erre { 0%, 100% { transform: translate(-4px, 1px); } 22% { transform: translate(3px, 2.5px); } 48% { transform: translate(5px, -1px); } 71% { transform: translate(-2px, 3px); } 86% { transform: translate(-5px, 0); } }

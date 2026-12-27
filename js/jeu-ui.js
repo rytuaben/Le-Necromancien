@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.10.7';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.10.7';
-import { avatar } from './profils.js?v=0.10.7';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.9';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.9';
+import { avatar } from './profils.js?v=0.11.9';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -29,6 +29,9 @@ export function positionPlace(n, moi, i) {
   return { x: 50 + rayon * Math.cos(angle), y: 50 + rayon * Math.sin(angle), taille };
 }
 
+// Jeton du Corbeau (Ben, 26/12) : posé sur la place du joueur qui a un vote de plus.
+const marqueCorbeau = () => `<img class="jeton-corbeau" src="${jeton('corbeau')}" alt="Jeton du Corbeau : un vote de plus" draggable="false">`;
+
 export function tableRonde(n, moi, siege, centre = '') {
   if (!n) return '';
   const places = [];
@@ -48,7 +51,7 @@ function listeCibles(vue, ids, selection, max, actuel = null, verts = null, marq
     const visuel = j.carteRevelee ? `<img src="${imageRole(j.carteRevelee)}" alt="" draggable="false">` : avatar(j.nom, j.profil);
     const aVote = vue.etape?.ontVote?.includes(id) ? '<span class="a-vote" title="A voté">✓</span>' : '';
     const etiquettes = `${aVote}${j.estMaire ? '<span class="etiquette">maire</span>' : ''}${id === moi ? '<span class="etiquette">toi</span>' : ''}`;
-    const contenu = `${visuel}<span class="nom-place">${esc(j.nom)}</span>${etiquettes}`;
+    const contenu = `${visuel}${vue.corbeau === id ? marqueCorbeau() : ''}<span class="nom-place">${esc(j.nom)}</span>${etiquettes}`;
     if (verts?.includes(id)) {
       return `<div class="siege infecte">${contenu}<span class="etiquette">${texteVert}</span></div>`;
     }
@@ -61,13 +64,17 @@ function listeCibles(vue, ids, selection, max, actuel = null, verts = null, marq
   }, centre);
 }
 
+// Jeton d'état d'un mort, et celui qu'il avait de son vivant.
+const jetonDuMort = (etat) => (etat === 'infecte' ? 'mort-infecte' : etat === 'folie' ? 'mort-folie' : 'mort-sain');
+const jetonDuVivant = (carte, etat) => (carte === 'ermite' ? (etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (etat === 'infecte' ? 'etat-infecte' : 'etat-sain'));
+
 // Mon identité, visible seulement en gardant le doigt appuyé (comme la carte au salon).
 function maCarte(vue) {
   const m = vue.moi;
   if (!m) return '';
   let jetonEtat = m.etat === 'infecte' ? 'etat-infecte' : 'etat-sain';
   if (m.role === 'ermite') jetonEtat = m.etat === 'folie' ? 'ermite-folie' : 'ermite-sain';
-  const jetons = m.vivant ? [jetonEtat] : [m.etat === 'infecte' ? 'mort-infecte' : m.etat === 'folie' ? 'mort-folie' : 'mort-sain', jetonEtat];
+  const jetons = m.vivant ? [jetonEtat] : [jetonDuMort(m.etat)];
   if (m.role === 'garde') jetons.push(m.etat === 'sain' ? 'defense-sain' : 'defense-infecte');
   if (m.role === 'necromancien') jetons.push('necromancien');
   // Le Garde qui s'est protégé lui-même n'a pas besoin d'un second bouclier (Ben, 25/12).
@@ -88,7 +95,9 @@ function maCarte(vue) {
         <strong>${esc(m.nomRole)}</strong> · ${m.etat === 'infecte' ? 'infecté' : m.etat === 'folie' ? 'en folie' : 'sain'}${m.vivant ? '' : ' · mort'}
         <p class="pouvoir">${esc(ROLE_PAR_ID[m.carte || m.role]?.pouvoir || '')}${m.role === 'necromancien' && m.carte === 'fille-de-joie' ? ' Tu détiens maintenant le pouvoir du Nécromancien : chaque nuit, tu infectes un joueur sain.' : ''}</p>
         ${protegeSoi ? `<p class="note">Tu t'es protégé${vue.joueurs?.[m.id]?.pronom === 'elle' ? 'e' : ''} toi-même jusqu'à ton prochain tour.</p>` : ''}
-        <div class="jetons">${jetons.map((n, i) => `<img src="${jeton(n)}" alt="${n}" style="animation-delay:${120 + i * 110}ms">`).join('')}</div>
+        <div class="jetons">${jetons.map((n, i) => (/^(etat-|ermite-|mort-|necromancien$)/.test(n)
+          ? jeton3D(n, 'jeton-carte', { retourne: false })
+          : `<img src="${jeton(n)}" alt="${n}" style="animation-delay:${120 + i * 110}ms">`)).join('')}</div>
       </div>
       <span class="astuce">Appuie longuement pour voir ta carte</span>
     </div>`;
@@ -106,6 +115,9 @@ function jeton3D(nom, classe = '', { retourne = true, delai = 0.3 } = {}) {
   const etat = !nom ? 'cache' : retourne ? 'se-retourne' : 'visible';
   return `<span class="jeton3d ${etat} ${classe}" style="--d:${delai}s"><span class="retournement"><img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">${EPAISSEUR}<img class="face recto" src="${nom ? jeton(nom) : 'jetons/jeton-verso.webp'}" alt="" draggable="false"></span></span>`;
 }
+// Jeton d'un joueur qui meurt (Ben, 26/12) : le verso se retourne sur l'état en vie, puis le jeton
+// fait un tour complet sur lui-même et montre la version morte.
+const facesDuMort = (vivant, mort) => `<span class="retournement"><img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">${EPAISSEUR}<img class="face recto" src="${jeton(vivant || mort)}" alt="" draggable="false"><img class="face recto devient-mort" src="${jeton(mort)}" alt="" draggable="false"></span>`;
 // Jeton de potion (rectangle debout) : quatre côtés ; le verso montre la potion consommée.
 const TRANCHE_POTION = ['g', 'd', 'h', 'b'].map((c) => `<i class="cote-potion ${c}"></i>`).join('');
 const placeOeil = (mode, etat) => `<div class="place-oeil" data-oeil="${mode}" data-etat="${etat || 'sain'}" data-blanc="${etat === 'mort' ? `mort-${teinteOeil === 'sain' ? 'sain' : 'infecte'}` : teinteOeil}"></div>`;
@@ -275,18 +287,39 @@ function ecranSorciere(vue, etape, selection) {
     </section>`;
 }
 
+// Quand la mort d'un joueur est mise en scène à l'écran, sa place autour de la table attend ce moment
+// pour changer (secondes). null : la scène n'a pas encore commencé, la place ne montre rien.
+function attenteDuMort(vue, id) {
+  const e = vue.etape;
+  if (e?.type === 'depouillement' && e.depouillement?.mort?.joueur === id) {
+    return e.debut ? debutPremier(e.depouillement.classement.length) + T_RETOURNE_APRES : null;
+  }
+  if (e?.type === 'revelation' && e.revelation?.joueur === id) {
+    if (!e.revelation.egalite) return 1.3;
+    return e.debut ? 2.2 : null;
+  }
+  return 0.4;
+}
+
 export function listeVillage(vue, { rolesBots = null } = {}) {
   // Ben (25/12) : le village en cercle, comme autour de la vraie table.
   const moi = vue.moi?.id ?? 0;
   return tableRonde(vue.joueurs.length, moi, (id) => {
     const j = vue.joueurs[id];
     const etat = j.etatRevele;
-    const jet = !etat ? null : !j.vivant ? (etat === 'infecte' ? 'mort-infecte' : etat === 'folie' ? 'mort-folie' : 'mort-sain') : j.carteRevelee === 'ermite' ? (etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (etat === 'infecte' ? 'etat-infecte' : 'etat-sain');
-    const visuel = j.carteRevelee
+    const attente = j.vivant ? null : attenteDuMort(vue, id);
+    const enSursis = !j.vivant && attente === null;
+    const meurt = !j.vivant && !enSursis && j.carteRevelee;
+    const jet = etat ? jetonDuVivant(j.carteRevelee, etat) : null;
+    const visuel = meurt
+      ? `<span class="visuel-place"><img src="${imageRole(j.carteRevelee)}" alt="" draggable="false"><span class="avant-mort">${avatar(j.nom, j.profil)}</span>${etat ? `<span class="jeton3d jeton-place meurt">${facesDuMort(jet, jetonDuMort(etat))}</span>` : ''}</span>`
+      : j.carteRevelee && !enSursis
       ? `<span class="visuel-place"><img src="${imageRole(j.carteRevelee)}" alt="" draggable="false">${jet ? jeton3D(jet, 'jeton-place', { delai: 0.4 }) : ''}</span>`
-      : `<span class="visuel-place">${avatar(j.nom, j.profil)}${jeton3D(null, 'jeton-place')}</span>`;
-    const role = j.roleRevele ? `${j.roleRevele}${etat ? ` · ${etat === 'infecte' ? 'infecté' : etat === 'folie' ? 'folie' : 'sain'}` : ''}` : (rolesBots?.[j.id] || '');
-    return `<div class="siege village-place ${j.vivant ? '' : 'mort'}">${visuel}<span class="nom-place">${esc(j.nom)}</span>${j.estMaire ? '<span class="etiquette">maire</span>' : ''}${id === moi ? '<span class="etiquette">toi</span>' : ''}${role ? `<span class="role-place ${j.roleRevele ? '' : 'bot'}">${esc(role)}</span>` : ''}</div>`;
+      : vue.corbeau === id
+        ? `<span class="visuel-place corbeau-arrive" data-anim="corbeau-jour-${vue.jour}">${avatar(j.nom, j.profil)}${jeton3D(null, 'jeton-place')}${marqueCorbeau()}</span>`
+        : `<span class="visuel-place">${avatar(j.nom, j.profil)}${jeton3D(null, 'jeton-place')}</span>`;
+    const role = j.roleRevele && !enSursis ? `${j.roleRevele}${etat ? ` · ${etat === 'infecte' ? 'infecté' : etat === 'folie' ? 'folie' : 'sain'}` : ''}` : (rolesBots?.[j.id] || '');
+    return `<div class="siege village-place ${j.vivant || enSursis ? '' : 'mort'}" ${meurt ? `data-anim="mort-village-${id}" style="--t:${attente.toFixed(2)}s"` : ''}>${visuel}<span class="nom-place">${esc(j.nom)}</span>${j.estMaire ? '<span class="etiquette">maire</span>' : ''}${id === moi ? '<span class="etiquette">toi</span>' : ''}${role ? `<span class="role-place ${j.roleRevele ? '' : 'bot'}">${esc(role)}</span>` : ''}</div>`;
   });
 }
 
@@ -297,6 +330,13 @@ export function listeVillage(vue, { rolesBots = null } = {}) {
 // Ben (25/12) : une seule scène. Le 3e arrive au centre, prend son temps, puis se réduit et se range
 // dans un coin pour laisser la place au 2e ; rebelote, puis le 1er arrive.
 const accordEtat = (etat, elle) => (etat === 'infecte' ? `infecté${elle ? 'e' : ''}` : etat === 'folie' ? 'en folie' : `sain${elle ? 'e' : ''}`);
+// Le résultat du vote dans son état final, sans animation.
+function podiumFige(vue, etape) {
+  return ecranDepouillement(vue, { ...etape, debut: etape.debut || 1 })
+    .replace('panneau centre depouillement', 'panneau centre depouillement sans-anim')
+    .replace(/data-anim="[^"]*"/, '');
+}
+
 function ecranDepouillement(vue, etape) {
   const d = etape.depouillement;
   if (!etape.debut) {
@@ -339,7 +379,7 @@ function ecranDepouillement(vue, etape) {
       ? `<div class="carte-vote"><div class="retournement">
           <div class="face verso-avatar">${avatar(j.nom, j.profil)}</div>
           <img class="face recto" src="${imageRole(mort.carte)}" alt="" draggable="false">
-        </div>${mort.jetonEtat ? `<div class="jeton-vote"><div class="retournement"><img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">${EPAISSEUR}<img class="face recto" src="${jeton(mort.jetonVivant || mort.jetonEtat)}" alt=""><img class="face recto devient-mort" src="${jeton(mort.jetonEtat)}" alt=""></div></div>` : ''}</div>`
+        </div>${mort.jetonEtat ? `<div class="jeton-vote">${facesDuMort(mort.jetonVivant, mort.jetonEtat)}</div>` : ''}</div>`
       : c.blanc ? '<div class="carte-blanche">Vote<br>blanc</div>' : avatar(j.nom, j.profil);
     return `
       <div class="rang ${premier ? 'premier' : 'part'} ${premier && mort ? 'condamne' : ''}" style="--d:${debutRang}s;--fin:${T_FIN.toFixed(2)}s;--p:${(debutRang + PAS_RANG - 0.4).toFixed(2)}s;--dx:${r === 1 ? 26 : -26}%;--dy:${hautPremier + 6}px">
@@ -420,7 +460,7 @@ function ecranTranche(vue, etape) {
       <div class="carte-vote"><div class="retournement">
         <div class="face verso-avatar">${avatar(j.nom, j.profil)}</div>
         <img class="face recto" src="${imageRole(r.carte)}" alt="" draggable="false">
-      </div>${r.jetonEtat ? `<div class="jeton-vote"><div class="retournement"><img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">${EPAISSEUR}<img class="face recto" src="${jeton(r.jetonVivant || r.jetonEtat)}" alt=""><img class="face recto devient-mort" src="${jeton(r.jetonEtat)}" alt=""></div></div>` : ''}</div>
+      </div>${r.jetonEtat ? `<div class="jeton-vote">${facesDuMort(r.jetonVivant, r.jetonEtat)}</div>` : ''}</div>
       <span class="nom-vote">${r.joueur === vue.moi?.id ? 'Toi' : esc(j.nom)}</span></div>`;
   }).join('');
   const jm = vue.joueurs[r.joueur];
@@ -474,10 +514,9 @@ function ecranJour(vue, etape, selection, debut) {
             <img class="face verso" src="cartes/verso.webp" alt="" draggable="false">
             <img class="face recto" src="${imageRole(r.carte)}" alt="" draggable="false">
           </div></div>
-          <div class="jeton-mort ${r.jetonEtat ? 'revele' : ''}"><div class="retournement">
-            <img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">${EPAISSEUR}
-            ${r.jetonEtat ? `<img class="face recto" src="${jeton(r.jetonEtat)}" alt="" draggable="false">` : ''}
-          </div></div>
+          <div class="jeton-mort ${r.jetonEtat ? 'revele' : ''}" style="--t:1.3s">${r.jetonEtat
+            ? facesDuMort(r.jetonVivant, r.jetonEtat)
+            : `<span class="retournement"><img class="face dos-jeton" src="jetons/jeton-verso.webp" alt="" draggable="false">${EPAISSEUR}</span>`}</div>
         </div>
         ${r.sansAnnonce ? '' : `<p class="annonce-mort">C'était <strong>${esc(r.nomRole)}</strong>${etatTexte ? `, <strong>${etatTexte}</strong>` : ''}.</p>`}
         ${r.eclipse ? '<p class="annonce-mort eclipse">Une mystérieuse éclipse plonge le village dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien a transmis tous ses pouvoirs à sa Succube. La partie continue.</p>' : ''}
@@ -528,9 +567,7 @@ function ecranJour(vue, etape, selection, debut) {
   }
   if (etape.type === 'servante' && etape.depouillement) {
     // Le résumé du vote reste affiché (figé), la Servante a son choix en dessous.
-    const podium = ecranDepouillement(vue, { ...etape, debut: etape.debut || 1 })
-      .replace('panneau centre depouillement', 'panneau centre depouillement sans-anim')
-      .replace(/data-anim="[^"]*"/, '');
+    const podium = podiumFige(vue, etape);
     const choix = etape.monTour
       ? `<section class="panneau centre"><h2>Servante</h2>${minuteur(etape)}<p>${esc(etape.consigne)}</p><button class="btn" data-action="servante">Me dévoiler et prendre son rôle</button></section>`
       : `<section class="panneau centre"><p class="note">Un instant…</p>${minuteur(etape)}</section>`;
@@ -548,7 +585,7 @@ function ecranJour(vue, etape, selection, debut) {
     }
     return `<section class="panneau centre"><h2>Un instant…</h2>${minuteur(etape)}</section>`;
   }
-  if (etape.type === 'departage' && etape.egalite) return ecranDepartage(vue, etape, selection);
+  if (etape.type === 'departage' && etape.egalite) return ecranDepartage(vue, etape, selection) + (etape.depouillement ? podiumFige(vue, etape) : '');
   if (['departage', 'emporte', 'succession'].includes(etape.type)) {
     const titres = { departage: 'Égalité', emporte: 'Le Fanatique', succession: 'Succession du Maire' };
     if (etape.monTour) {
@@ -601,7 +638,9 @@ export function ecranJeu(vue, selection, { debut, hote = '', rolesBots = null } 
   const deNuit = ['nuit', 'resultat', 'intro-oeil'].includes(e.type) || (e.type === 'voix' && e.id && vue.jour < vue.nuit);
   const titre = deNuit ? `Nuit ${vue.nuit}` : `Jour ${vue.jour}`;
   const corps = e.type === 'intro-oeil' ? ecranIntroOeil(vue, e) : deNuit ? ecranNuit(vue, e, selection) : (e.type === 'voix' ? '' : ecranJour(vue, e, selection, debut));
-  const mort = vue.moi && !vue.moi.vivant && !deNuit ? '<p class="bandeau">Tu es mort : tu peux suivre la partie, mais plus parler ni voter.</p>' : '';
+  // Pendant le dépouillement, rien ne doit annoncer ma mort avant que ma carte se retourne.
+  const suspense = e.type === 'depouillement' && !!vue.moi && e.depouillement?.mort?.joueur === vue.moi.id;
+  const mort = vue.moi && !vue.moi.vivant && !deNuit && !suspense ? '<p class="bandeau">Tu es mort : tu peux suivre la partie, mais plus parler ni voter.</p>' : '';
   return `
     <header class="entete-jeu ${deNuit ? 'nuit' : 'jour'}">
       <span>${titre}</span>
@@ -611,6 +650,6 @@ export function ecranJeu(vue, selection, { debut, hote = '', rolesBots = null } 
     ${corps}
     ${!deNuit || (vue.moi && !vue.moi.vivant) ? `<section class="panneau"><h2>Le village</h2>${listeVillage(vue, { rolesBots })}</section>` : ''}
     ${vue.journal?.length && !deNuit ? `<details class="panneau journal"><summary>Journal de la partie</summary><ul>${vue.journal.map((l) => `<li>${esc(l.texte)}</li>`).join('')}</ul></details>` : ''}
-    ${maCarte(vue)}
+    ${maCarte(suspense ? { ...vue, moi: { ...vue.moi, vivant: true } } : vue)}
   `;
 }
