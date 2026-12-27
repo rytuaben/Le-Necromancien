@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.11.11';
+import { ROLE_PAR_ID } from './roles.js?v=0.11.12';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -254,8 +254,12 @@ function etapeDeNuit(partie, cle, options = {}) {
       if (acteur.etat === 'sain' && jeu.potions.soin && cibleNecro && j(partie, cibleNecro)?.vivant) options.push('soin');
       if (acteur.etat !== 'sain' && jeu.potions.infection) options.push('infection');
       if (jeu.potions.mort) options.push('mort');
+      // Ben (27/12) : la première nuit, l'écran de la Sorcière s'ouvre dès la fin du premier vocal ;
+      // l'explication (« suite ») est dite pendant qu'elle choisit.
+      const suite = premiere && Array.isArray(base.voix) ? { voix: base.voix[0], voixPlus: { texte: [base.voix[1]], delai: 0 } } : {};
       return {
         ...base,
+        ...suite,
         acteurs: [acteur.token],
         cibleNecro,
         potions: options,
