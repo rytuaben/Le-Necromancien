@@ -835,3 +835,13 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 .livret-leger { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 0; font-size: .92em; color: var(--doux); cursor: pointer; }
 .livret-leger input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; padding: 0; border: 0; accent-color: var(--parchemin); }
 .livret-leger strong { color: var(--texte); font-weight: 600; }
+/* Ben (27/12) : sur ma carte, le jeton d'état glisse d'abord sur la carte (comme avant), puis, une fois
+   immobile, se retourne pour montrer l'état. Glissade sans filtre : un filtre aplatirait le retournement 3D. */
+@keyframes depose-jeton {
+  0% { opacity: 0; transform: translate(-40px, -28px) rotate(-25deg) scale(1.35); }
+  70% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+.ma-carte .description.visible .jetons .jeton3d.jeton-carte { animation: depose-jeton 0.45s cubic-bezier(.2, .9, .3, 1.25) both; }
+.ma-carte .description.visible .jeton-carte .retournement { animation: retourne-vite .45s cubic-bezier(.3,.7,.3,1.1) .6s both; }
+.ma-carte .description.visible .jeton-carte:nth-child(2) .retournement { animation-delay: .7s; }
