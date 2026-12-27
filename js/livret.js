@@ -1,13 +1,14 @@
 // Livret des règles et des rôles (Ben, 26/12) : ouvert avant la partie, pendant la journée,
 // et à tout moment pour les morts. Il vit hors du rendu de l'app pour ne jamais être redessiné.
 
-import { ROLES, imageRole } from './roles.js?v=0.11.9';
+import { ROLES, imageRole } from './roles.js?v=0.11.10';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const REGLES = `
   <h3>Le but</h3>
   <p>Un Nécromancien se cache parmi les villageois. Chaque nuit, il infecte quelqu'un. Les infectés jouent pour lui, souvent sans que les autres le sachent.</p>
+  <p>Dès le début, un joueur pris au hasard est déjà infecté (jamais la Fille de joie, l'Ermite ni la Sorcière). Il le découvre la première nuit, en regardant son état.</p>
   <ul>
     <li><strong>Le Nécromancien gagne</strong> quand tous les joueurs encore en vie sont infectés.</li>
     <li><strong>Le village gagne</strong> quand le Nécromancien est mort et que personne ne peut reprendre son pouvoir.</li>

@@ -7,13 +7,14 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.11.9';
+import { ROLE_PAR_ID } from './roles.js?v=0.11.10';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
   revelerEtatALaMort: true, // Ben (test du 24/12) : on apprend par défaut si le mort était infecté
   minuteurDebat: 180, // secondes
   succube: 'normal', // essai d'équilibrage : normal | nuit | soignable | revelee
+  infecteAuDepart: true, // Ben (27/12) : un joueur au hasard commence la partie infecté
 };
 
 // ------------------------------------------------------------------ Outils
@@ -86,6 +87,17 @@ export function demarrerJeu(partie, reglages = {}) {
     vainqueur: null,
     compteur: 0,
   };
+  // Ben (27/12) : un joueur pris au hasard commence la partie déjà infecté (jamais la Fille de joie,
+  // l'Ermite ni la Sorcière) ; en échange, le Nécromancien n'infecte qu'une personne la première nuit.
+  if (partie.jeu.reglages.infecteAuDepart) {
+    const exclus = ['necromancien', 'fille-de-joie', 'ermite', 'sorciere'];
+    const pool = partie.joueurs.filter((x) => !exclus.includes(x.role));
+    if (pool.length) {
+      const z = pool[Math.floor(Math.random() * pool.length)];
+      z.etat = 'infecte';
+      partie.jeu.infecteDepart = z.token;
+    }
+  }
   commencerNuit(partie);
   return partie.jeu;
 }
@@ -215,7 +227,7 @@ function etapeDeNuit(partie, cle, options = {}) {
     case 'aveugle':
       return { ...base, acteurs: [acteur.token], cibles: autres(acteur), nb: 1, consigne: 'Choisis un joueur : tu découvriras son état.' };
     case 'necromancien': {
-      const nb = jeu.nuit === 1 ? 2 : 1;
+      const nb = jeu.nuit === 1 && !jeu.reglages.infecteAuDepart ? 2 : 1;
       const cibles = vivants(partie).filter((x) => x.token !== acteur.token && x.etat === 'sain').map((x) => x.token);
       const succube = partie.joueurs.find((x) => x.vivant && x.role === 'fille-de-joie' && x.etat === 'infecte');
       // Ben (26/12) : au premier réveil, rappel que la Fille de joie peut espionner ; on lui dit ensuite de refermer les yeux.
@@ -758,14 +770,18 @@ function clotureVote(partie, e, ecoule = false) {
     total: scores[t],
   }));
   const blancGagne = enTete.length === 1 && enTete[0] === 'blanc';
+  // Ben (27/12) : égalité entre plus de 3 candidats = comme un vote blanc, personne ne meurt.
+  const egaliteTotale = enTete.length > 3;
   const depouillement = classement.length || Object.keys(e.reponses).length ? {
-    type: 'depouillement', acteurs: [], classement, blancs, blancGagne,
+    type: 'depouillement', acteurs: [], classement, blancs, blancGagne, egaliteTotale,
     // Ben : aucun vote n'est anonyme, chacun voit qui a voté contre qui.
     votes: Object.entries(e.reponses).map(([votant, cible]) => ({ votant, cible })),
     duree: Math.round((debutPremier(classement.length) + 16) * 1000), voix: [parole('Voici le résultat du vote.', undefined, jeu.jour === 1 ? 'vote-resultat-1' : ecoule && Math.random() < 1 / 3 ? 'vote-ecoule' : null)],
   } : null;
   if (!enTete.length) {
     annoncer(partie, 'Personne n’a reçu de vote : personne n’est condamné aujourd’hui.');
+  } else if (egaliteTotale) {
+    annoncer(partie, `Égalité entre ${enTete.length} candidats : comme un vote blanc, personne n’est condamné aujourd’hui.`);
   } else if (blancGagne) {
     // Ben (25/12) : si le vote blanc l'emporte, on ne tue personne.
     annoncer(partie, 'Le vote blanc l’emporte : personne n’est condamné aujourd’hui.');
@@ -1046,6 +1062,7 @@ export function vueJeu(partie, token) {
         } : null,
         blancs: dep.blancs,
         blancGagne: !!dep.blancGagne,
+        egaliteTotale: !!dep.egaliteTotale,
         classement: dep.classement.map((c) => ({
           blanc: !!c.blanc,
           joueur: c.blanc ? null : partie.joueurs.findIndex((x) => x.token === c.token),

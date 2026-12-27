@@ -1,15 +1,15 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.11.9';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.9';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.9';
-import * as H from './hote.js?v=0.11.9';
-import * as M from './moteur.js?v=0.11.9';
-import { choixBot } from './bots.js?v=0.11.9';
-import { sonMort } from './sons.js?v=0.11.9';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.9';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.9';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.9';
-import { activerJouets } from './jouets.js?v=0.11.9';
-import { installerLivret, majLivret } from './livret.js?v=0.11.9';
+import qrcode from '../vendor/qrcode.mjs?v=0.11.10';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.10';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.10';
+import * as H from './hote.js?v=0.11.10';
+import * as M from './moteur.js?v=0.11.10';
+import { choixBot } from './bots.js?v=0.11.10';
+import { sonMort } from './sons.js?v=0.11.10';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.10';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.10';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.10';
+import { activerJouets } from './jouets.js?v=0.11.10';
+import { installerLivret, majLivret } from './livret.js?v=0.11.10';
 
 const $app = document.getElementById('app');
 
@@ -697,7 +697,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.11.9';
+const VERSION = '0.11.10';
 
 function render() {
   let html;
@@ -896,6 +896,12 @@ function oeilDePassage(mode) {
     plus(4300, () => $passage.classList.remove('rendort'));
   }
 }
+// Une fois l'apparition finie, on retire l'animation : sinon chaque panneau reste un calque
+// de la carte graphique pour toujours (Ben, 27/12 : baisses de fps).
+let finEntree = null;
+function retirerEntree() {
+  for (const el of $app.querySelectorAll(':scope > .entree')) { el.classList.remove('entree'); el.style.animationDelay = ''; }
+}
 function ambiance() {
   const entete = $app.querySelector('.entete-jeu');
   const mode = entete ? (entete.classList.contains('nuit') ? 'nuit' : 'jour') : '';
@@ -920,7 +926,9 @@ function ambiance() {
       el.classList.add('entree');
       el.style.animationDelay = `${(4.2 + i * 0.35 - ecoule).toFixed(2)}s`;
     });
-  }
+    clearTimeout(finEntree);
+    finEntree = setTimeout(retirerEntree, (8.5 - ecoule) * 1000);
+  } else retirerEntree();
   const place = $app.querySelector('.place-oeil');
   if (!$oeil) {
     $oeil = document.createElement('div');
