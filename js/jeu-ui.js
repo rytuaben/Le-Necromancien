@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.10';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.10';
-import { avatar } from './profils.js?v=0.11.10';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.11';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.11';
+import { avatar } from './profils.js?v=0.11.11';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -108,7 +108,10 @@ function maCarte(vue) {
 let teinteOeil = 'sain';
 // Tranche des jetons quand ils se retournent : six faces latérales autour de l'hexagone, pour une
 // épaisseur proche de celle d'une pièce de 2 € (2,2 mm pour 25,75 mm, soit 8,5 %).
-const EPAISSEUR = [0, 60, 120, 180, 240, 300].map((a) => `<i class="cote" style="--a:${a}deg;--l:${(0.62 + 0.18 * Math.cos((a + 90) * Math.PI / 180)).toFixed(2)}"></i>`).join('');
+// Couleur de chaque côté calculée d'avance (au lieu d'un filtre brightness, que la carte graphique
+// doit appliquer à chaque image) : même rendu, moins de travail.
+const teinteCote = (l) => `rgb(${[87, 82, 76].map((c) => Math.round(c * l)).join(',')})`;
+const EPAISSEUR = [0, 60, 120, 180, 240, 300].map((a) => `<i class="cote" style="--a:${a}deg;background:${teinteCote(0.62 + 0.18 * Math.cos((a + 90) * Math.PI / 180))}"></i>`).join('');
 // Jeton d'état en 3D (épais, verso au dos). Sans nom : posé face cachée. « retourne » : il se
 // retourne à l'apparition (délai --d) ; sinon il est déjà posé face visible.
 function jeton3D(nom, classe = '', { retourne = true, delai = 0.3 } = {}) {

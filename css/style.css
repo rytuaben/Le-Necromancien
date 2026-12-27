@@ -645,7 +645,7 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 /* Épaisseur des jetons qui se retournent (ratio d'une pièce de 2 € : 8,5 % du diamètre) */
 .jeton-mort, .jeton-vote, .voyage.jeton, .jeton-decouvert { container-type: inline-size; }
 .retournement .cote { position: absolute; left: 50%; top: 50%; width: 8.5cqw; height: 50cqw; margin: -25cqw 0 0 -4.25cqw; pointer-events: none;
-  background: #57524c; filter: brightness(var(--l)); transform: rotate(var(--a)) translateX(42.6cqw) rotateY(90deg); }
+  background: #57524c; transform: rotate(var(--a)) translateX(42.6cqw) rotateY(90deg); }
 .retournement:has(.cote) .face { box-shadow: none !important; }
 .retournement:has(.cote) .dos-jeton { transform: translateZ(4.25cqw); }
 .retournement:has(.cote) .recto { transform: rotateY(180deg) translateZ(4.25cqw); }
@@ -659,10 +659,10 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 .potion-jeton .bascule .arriere img { position: absolute; inset: auto; left: 50%; top: 50%; width: 80px !important; height: 40px !important; margin: -20px 0 0 -40px; transform: rotate(-90deg); }
 .cote-potion { position: absolute; left: 50%; top: 50%; background: #57524c; pointer-events: none; }
 .cote-potion.g, .cote-potion.d { width: var(--ep); height: 80px; margin: -40px 0 0 calc(var(--ep) / -2); }
-.cote-potion.h, .cote-potion.b { width: 40px; height: var(--ep); margin: calc(var(--ep) / -2) 0 0 -20px; filter: brightness(.8); }
+.cote-potion.h, .cote-potion.b { width: 40px; height: var(--ep); margin: calc(var(--ep) / -2) 0 0 -20px; background: #46423d; }
 .cote-potion.g { transform: translateX(-20px) rotateY(90deg); }
-.cote-potion.d { transform: translateX(20px) rotateY(90deg); filter: brightness(.7); }
-.cote-potion.h { transform: translateY(-40px) rotateX(90deg); filter: brightness(1.2); }
+.cote-potion.d { transform: translateX(20px) rotateY(90deg); background: #3d3935; }
+.cote-potion.h { transform: translateY(-40px) rotateX(90deg); background: #68625b; }
 .cote-potion.b { transform: translateY(40px) rotateX(90deg); }
 .potion.choisie .bascule { animation: potion-tourne 2.6s ease-in-out infinite; }
 @keyframes potion-tourne { 0%, 100% { transform: rotateY(-32deg) rotateX(6deg); } 50% { transform: rotateY(32deg) rotateX(-4deg); } }
@@ -819,3 +819,19 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 .ma-carte .description.visible .jeton-carte:nth-child(2) .retournement { animation-delay: .6s; }
 /* Les ombres portées (filtres) ne sont pas recalculées par la carte graphique : on les retire des faces des jetons 3D. */
 .jeton3d .face, .retournement:has(.cote) .face { filter: none !important; }
+/* Mode léger (Ben, 27/12), réglable dans le livret : jetons sans épaisseur et sans vacillement
+   (animation vidée par js/leger.js), pas de soleil ni d'ombres portées. L'œil, les retournements
+   et les objets à chipoter restent. */
+.leger .retournement .cote, .leger .cote-potion { display: none; }
+.leger .retournement:has(.cote) .dos-jeton, .leger .retournement:has(.cote) .recto { transform: none; }
+.leger .retournement:has(.cote) .recto { transform: rotateY(180deg); }
+.leger .retournement:has(.cote) .recto.devient-mort { transform: rotateY(180deg) translateZ(.4px); }
+.leger .potion-jeton .bascule .avant { transform: none; }
+.leger .potion-jeton .bascule .arriere { transform: rotateY(180deg); }
+.leger body.lever::after, .leger body.coucher::after { display: none; }
+.leger img[src*="jetons/"], .leger .village-place.mort .jeton-place, .leger .village-place.mort .jeton3d img,
+.leger .depouillement.sans-anim .rang.condamne .jeton-vote .recto, .leger .tranche.sans-anim .jeton-vote .recto { filter: none !important; }
+.leger .potion.choisie .bascule { animation: none; transform: rotate(-6deg); }
+.livret-leger { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 0; font-size: .92em; color: var(--doux); cursor: pointer; }
+.livret-leger input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; padding: 0; border: 0; accent-color: var(--parchemin); }
+.livret-leger strong { color: var(--texte); font-weight: 600; }
