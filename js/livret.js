@@ -1,7 +1,8 @@
 // Livret des règles et des rôles (Ben, 26/12) : ouvert avant la partie, pendant la journée,
 // et à tout moment pour les morts. Il vit hors du rendu de l'app pour ne jamais être redessiné.
 
-import { ROLES, imageRole } from './roles.js?v=0.11.10';
+import { ROLES, imageRole } from './roles.js?v=0.11.11';
+import { modeLeger, legerAuto, choisirLeger } from './leger.js?v=0.11.11';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -68,6 +69,8 @@ function ouvrir(onglet = 'regles') {
           <h2>Livret</h2>
           <button class="livret-fermer" aria-label="Fermer">✕</button>
         </div>
+        <label class="livret-leger"><input type="checkbox" data-leger>
+          <span><strong>Mode léger</strong> : jetons à plat et moins d’effets, pour les téléphones qui saccadent.<span data-leger-auto hidden> Activé automatiquement sur ce téléphone.</span></span></label>
         <div class="livret-onglets">
           <button data-onglet="regles">Règles</button>
           <button data-onglet="roles">Rôles</button>
@@ -80,8 +83,11 @@ function ouvrir(onglet = 'regles') {
       const o = e.target.closest('[data-onglet]');
       if (o) choisirOnglet(o.dataset.onglet);
     });
+    $livret.querySelector('[data-leger]').addEventListener('change', (e) => choisirLeger(e.target.checked));
     document.body.appendChild($livret);
   }
+  $livret.querySelector('[data-leger]').checked = modeLeger();
+  $livret.querySelector('[data-leger-auto]').hidden = !legerAuto();
   choisirOnglet(onglet);
   $livret.classList.add('ouvert');
 }

@@ -1,15 +1,16 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.11.10';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.10';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.10';
-import * as H from './hote.js?v=0.11.10';
-import * as M from './moteur.js?v=0.11.10';
-import { choixBot } from './bots.js?v=0.11.10';
-import { sonMort } from './sons.js?v=0.11.10';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.10';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.10';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.10';
-import { activerJouets } from './jouets.js?v=0.11.10';
-import { installerLivret, majLivret } from './livret.js?v=0.11.10';
+import qrcode from '../vendor/qrcode.mjs?v=0.11.11';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.11';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.11';
+import * as H from './hote.js?v=0.11.11';
+import * as M from './moteur.js?v=0.11.11';
+import { choixBot } from './bots.js?v=0.11.11';
+import { sonMort } from './sons.js?v=0.11.11';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.11';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.11';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.11';
+import { activerJouets } from './jouets.js?v=0.11.11';
+import { installerLivret, majLivret } from './livret.js?v=0.11.11';
+import { installerLeger } from './leger.js?v=0.11.11';
 
 const $app = document.getElementById('app');
 
@@ -697,7 +698,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.11.10';
+const VERSION = '0.11.11';
 
 function render() {
   let html;
@@ -1419,6 +1420,7 @@ if ('speechSynthesis' in window) speechSynthesis.addEventListener?.('voiceschang
 activerJouets($app, () => $oeil);
 
 // Livret des règles : avant la partie, pendant la journée, et à tout moment pour les morts.
+installerLeger();
 installerLivret(() => {
   const entete = $app.querySelector('.entete-jeu');
   if (!entete || entete.classList.contains('jour')) return true;
