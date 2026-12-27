@@ -794,3 +794,16 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 .village-place[data-anim^="mort-"] .nom-place { animation: barre-nom .4s ease calc(var(--t) + 1.1s) both; }
 @keyframes barre-nom { from { text-decoration-color: transparent; } }
 .depouillement.sans-anim .rang.condamne .jeton-vote .recto, .tranche.sans-anim .jeton-vote .recto { filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+/* Ma carte (Ben, 27/12) : quand on la consulte, le jeton d'état apparaît face cachée puis se retourne très vite. */
+.jetons .jeton3d.jeton-carte { width: 40px; flex: none; }
+.jetons .jeton3d img { animation: none !important; width: 100% !important; height: 100% !important; }
+@keyframes retourne-vite { 0% { transform: translateY(0) rotateY(0); } 50% { transform: translateY(-14%) rotateY(100deg); } 100% { transform: translateY(0) rotateY(180deg); } }
+.ma-carte .description.visible .jeton-carte .retournement { animation: retourne-vite .45s cubic-bezier(.3,.7,.3,1.1) .12s both, vacille 9s ease-in-out .6s infinite; }
+.ma-carte .description.visible .jeton-carte:nth-child(2) .retournement { animation-delay: .22s, .7s; }
+/* Œil des morts (Ben, 27/12) : les paupières s'ouvrent et se resserrent lentement, le regard erre davantage. */
+.oeil.mort .paupiere.haut { animation: mort-paupiere-haut 7s ease-in-out infinite; }
+.oeil.mort .paupiere.bas { animation: mort-paupiere-bas 7s ease-in-out infinite; }
+@keyframes mort-paupiere-haut { 0%, 100% { transform: translateY(-14px); } 45% { transform: translateY(-19px); } 70% { transform: translateY(-12px); } }
+@keyframes mort-paupiere-bas { 0%, 100% { transform: translateY(33px); } 45% { transform: translateY(36px); } 70% { transform: translateY(30px); } }
+.oeil.mort .regard { animation: mort-regard-erre 11s ease-in-out infinite; }
+@keyframes mort-regard-erre { 0%, 100% { transform: translate(-4px, 1px); } 22% { transform: translate(3px, 2.5px); } 48% { transform: translate(5px, -1px); } 71% { transform: translate(-2px, 3px); } 86% { transform: translate(-5px, 0); } }

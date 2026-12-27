@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.8';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.8';
-import { avatar } from './profils.js?v=0.11.8';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.9';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.9';
+import { avatar } from './profils.js?v=0.11.9';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -95,7 +95,9 @@ function maCarte(vue) {
         <strong>${esc(m.nomRole)}</strong> · ${m.etat === 'infecte' ? 'infecté' : m.etat === 'folie' ? 'en folie' : 'sain'}${m.vivant ? '' : ' · mort'}
         <p class="pouvoir">${esc(ROLE_PAR_ID[m.carte || m.role]?.pouvoir || '')}${m.role === 'necromancien' && m.carte === 'fille-de-joie' ? ' Tu détiens maintenant le pouvoir du Nécromancien : chaque nuit, tu infectes un joueur sain.' : ''}</p>
         ${protegeSoi ? `<p class="note">Tu t'es protégé${vue.joueurs?.[m.id]?.pronom === 'elle' ? 'e' : ''} toi-même jusqu'à ton prochain tour.</p>` : ''}
-        <div class="jetons">${jetons.map((n, i) => `<img src="${jeton(n)}" alt="${n}" style="animation-delay:${120 + i * 110}ms">`).join('')}</div>
+        <div class="jetons">${jetons.map((n, i) => (/^(etat-|ermite-|mort-|necromancien$)/.test(n)
+          ? jeton3D(n, 'jeton-carte', { retourne: false })
+          : `<img src="${jeton(n)}" alt="${n}" style="animation-delay:${120 + i * 110}ms">`)).join('')}</div>
       </div>
       <span class="astuce">Appuie longuement pour voir ta carte</span>
     </div>`;

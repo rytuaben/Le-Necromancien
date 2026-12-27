@@ -1,15 +1,15 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.11.8';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.8';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.8';
-import * as H from './hote.js?v=0.11.8';
-import * as M from './moteur.js?v=0.11.8';
-import { choixBot } from './bots.js?v=0.11.8';
-import { sonMort } from './sons.js?v=0.11.8';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.8';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.8';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.8';
-import { activerJouets } from './jouets.js?v=0.11.8';
-import { installerLivret, majLivret } from './livret.js?v=0.11.8';
+import qrcode from '../vendor/qrcode.mjs?v=0.11.9';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.9';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.9';
+import * as H from './hote.js?v=0.11.9';
+import * as M from './moteur.js?v=0.11.9';
+import { choixBot } from './bots.js?v=0.11.9';
+import { sonMort } from './sons.js?v=0.11.9';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.9';
+import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.9';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.9';
+import { activerJouets } from './jouets.js?v=0.11.9';
+import { installerLivret, majLivret } from './livret.js?v=0.11.9';
 
 const $app = document.getElementById('app');
 
@@ -697,7 +697,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.11.8';
+const VERSION = '0.11.9';
 
 function render() {
   let html;
@@ -977,6 +977,9 @@ function figerAnimations() {
     const debut = animationsJouees.get(el.dataset.anim);
     if (debut === undefined) {
       animationsJouees.set(el.dataset.anim, maintenant);
+      // Ben (27/12) : un écran peut exister avant que son animation démarre (égalité en attente du
+      // Maire) ; tout repart de zéro au moment où l'animation commence vraiment.
+      for (const a of el.getAnimations({ subtree: true })) if (a instanceof CSSAnimation) a.currentTime = 0;
       // L'arrivée du Corbeau se passe dans le cercle du village, souvent plus bas que les annonces.
       if (el.classList.contains('corbeau-arrive')) {
         const table = el.closest('.table-ronde');
