@@ -851,3 +851,7 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 .tranche.choix-maire { padding-bottom: 40px; }
 .tranche.deja-centre .carte-egalite.ecartee, .tranche.en-attente.deja-centre .carte-egalite.ecartee { animation: none; opacity: 0; }
 .tranche.deja-centre .carte-egalite.elue, .tranche.en-attente.deja-centre .carte-egalite.elue { animation: none; transform: scale(1.9); }
+/* Ben (27/12) : pendant que le narrateur annonce « Le Maire a tranché », l'écran attend (en-attente) ;
+   le retournement ne doit pas tourner en douce pendant ce temps (la carte rôle apparaissait un instant). */
+.tranche.en-attente .carte-vote > .retournement { animation: none !important; transform: none; }
+.tranche.en-attente .carte-vote > .retournement .recto, .tranche.en-attente .jeton-vote .retournement, .tranche.en-attente .jeton-vote .devient-mort { animation: none !important; }

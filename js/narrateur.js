@@ -1,7 +1,7 @@
 // Voix du narrateur, jouée par le téléphone de l'hôte : enregistrements de Ben, sinon synthèse vocale.
 
-import { PHRASES, normaliser } from './phrases.js?v=0.11.17';
-import { contexte } from './sons.js?v=0.11.17';
+import { PHRASES, normaliser } from './phrases.js?v=0.11.18';
+import { contexte } from './sons.js?v=0.11.18';
 
 let voix = null;
 let actif = true;
@@ -153,6 +153,15 @@ async function jouer(url, numero) {
   });
 }
 
+// Si une version d'une phrase ne se charge pas (fichier retiré, réseau coupé), on essaie les autres
+// avant de passer à la synthèse vocale (Ben, 27/12 : 72a retiré, la synthèse avait pris le relais).
+function autresVersions(url) {
+  for (const liste of [...enregistrements.values(), ...sons.values()]) {
+    if (liste.includes(url)) return liste.filter((u) => u !== url);
+  }
+  return [];
+}
+
 const auHasard = (urls) => (urls ? urls[Math.floor(Math.random() * urls.length)] : null);
 const enregistrementDe = (texte) => (voixDeBen() ? auHasard(enregistrements.get(normaliser(texte))) : null);
 
@@ -207,7 +216,12 @@ async function direMaintenant(paroles, numero, surSignal) {
     if (!m.url) { attente.push(m.texte); continue; }
     await viderAttente();
     if (numero !== generation) return;
-    if (!(await jouer(m.url, numero)) && m.texte) attente.push(m.texte);
+    let joue = await jouer(m.url, numero);
+    for (const autre of joue ? [] : autresVersions(m.url)) {
+      if (numero !== generation) return;
+      if ((joue = await jouer(autre, numero))) break;
+    }
+    if (!joue && m.texte) attente.push(m.texte);
   }
   if (numero === generation) await viderAttente();
 }
