@@ -11,6 +11,9 @@ import json, re, subprocess, sys, unicodedata
 from pathlib import Path
 import numpy as np
 
+# Enregistrements écartés par Ben (mauvaise formulation) : jamais repris.
+ECARTES = {'72a'}
+
 SPECIAUX = {
     '01a': 'nuit-1',
     '02 mort pendant la nuit': 'lever-mort',
@@ -87,6 +90,8 @@ def main():
     sources = [f for d in sys.argv[1:] for f in Path(d).iterdir() if f.suffix.lower() in ('.aac', '.m4a', '.mp3', '.ogg', '.wav')]
     for f in sorted(sources, key=lambda f: f.stem):
         nom = unicodedata.normalize('NFC', f.stem)
+        if nom in ECARTES:
+            continue
         nom_final = SPECIAUX.get(nom, nom)
         m = re.fullmatch(r'(\d\d)([a-z]?)', nom_final)
         cle = m[1] if m else SPECIAUX.get(nom)
