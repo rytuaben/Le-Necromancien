@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.11.16';
+import { ROLE_PAR_ID } from './roles.js?v=0.11.17';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -820,7 +820,7 @@ function condamner(partie, token) {
   jeu.file.unshift(...suite);
 }
 
-function executer(partie, servanteUtilisee) {
+function executer(partie, servanteUtilisee, dejaCentre = false) {
   const jeu = partie.jeu;
   if (!jeu.condamne) return;
   const x = j(partie, jeu.condamne);
@@ -858,7 +858,7 @@ function executer(partie, servanteUtilisee) {
     const succube = eclipse ? partie.joueurs.find((y) => y.vivant && y.role === 'necromancien') : null;
     const rev = { type: 'revelation', joueur: x.token, carte: carteDe(x), etat, nomRole: nomRole(x), duree: eclipse ? 16000 : 9000, eclipse: !!succube,
       voix: [parole('Le village a éliminé l’un des siens.', `${x.nom} est mort${fem(x)}.`), ...parolesVictime(partie, x), ...(succube ? [TEXTE_ECLIPSE] : [])] };
-    if (egalite) jeu.file.unshift({ ...rev, egalite, titre: 'Le Maire a tranché', voix: 'Le Maire a tranché.', voixPlus: { texte: rev.voix, delai: 3600 }, duree: rev.duree + 2500 });
+    if (egalite) jeu.file.unshift({ ...rev, egalite, dejaCentre, titre: 'Le Maire a tranché', voix: 'Le Maire a tranché.', voixPlus: { texte: rev.voix, delai: 3600 }, duree: rev.duree + 2500 });
     else jeu.file.unshift(rev);
   }
 }
@@ -891,7 +891,7 @@ function suivante(partie) {
   const jeu = partie.jeu;
   const precedente = jeu.courant;
   if (precedente && precedente.type === 'servante') {
-    executer(partie, !!precedente.utilisee);
+    executer(partie, !!precedente.utilisee, !!precedente.choixMaire);
   }
   const pendantLaNuit = jeu.file.some((it) => it.type === 'matin');
   // L'écran de mort d'un condamné passe avant l'écran de fin.
@@ -947,7 +947,11 @@ function suivante(partie) {
   }
   // Ben (25/12 et 26/12) : pendant le choix de la Servante ou du Maire, le résumé du vote reste à l'écran.
   const resume = precedente?.type === 'depouillement' ? precedente : precedente?.podium;
-  if ((item.type === 'servante' || item.type === 'departage') && resume) {
+  // Ben (27/12) : après le choix du Maire, la Servante joue devant ce choix (la carte choisie au centre),
+  // pas devant le podium du vote.
+  if (item.type === 'servante' && jeu.egaliteTranchee && jeu.condamne) {
+    item.choixMaire = { egalite: [...jeu.egaliteTranchee], joueur: jeu.condamne };
+  } else if ((item.type === 'servante' || item.type === 'departage') && resume) {
     const { votes, classement, blancs, blancGagne } = resume;
     item.podium = { votes, classement, blancs, blancGagne };
   }
@@ -1052,6 +1056,7 @@ export function vueJeu(partie, token) {
       maireElu: e.type === 'maire' ? partie.joueurs.findIndex((x) => x.token === e.joueur) : null,
       egaliteHasard: !!e.egaliteHasard,
       egalite: e.type === 'departage' ? (e.cibles || []).map((t) => partie.joueurs.findIndex((x) => x.token === t)) : null,
+      choixMaire: e.choixMaire ? { egalite: e.choixMaire.egalite.map((t) => partie.joueurs.findIndex((x) => x.token === t)), joueur: partie.joueurs.findIndex((x) => x.token === e.choixMaire.joueur) } : null,
       compte: e.compte || null,
       depouillement: dep ? {
         votes: (dep.votes || []).map((v) => ({ votant: partie.joueurs.findIndex((x) => x.token === v.votant), cible: v.cible ? partie.joueurs.findIndex((x) => x.token === v.cible) : null })),
@@ -1082,6 +1087,7 @@ export function vueJeu(partie, token) {
         phrase: e.phrase || null,
         sansAnnonce: !!e.sansAnnonce,
         egalite: e.egalite ? e.egalite.map((t) => partie.joueurs.findIndex((x) => x.token === t)) : null,
+        dejaCentre: !!e.dejaCentre,
         carte: e.carte,
         nomRole: e.nomRole,
         etat: e.etat,
