@@ -1,16 +1,16 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.11.18';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.18';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.18';
-import * as H from './hote.js?v=0.11.18';
-import * as M from './moteur.js?v=0.11.18';
-import { choixBot } from './bots.js?v=0.11.18';
-import { sonMort } from './sons.js?v=0.11.18';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.18';
-import { dire, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.18';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.18';
-import { activerJouets } from './jouets.js?v=0.11.18';
-import { installerLivret, majLivret } from './livret.js?v=0.11.18';
-import { installerLeger } from './leger.js?v=0.11.18';
+import qrcode from '../vendor/qrcode.mjs?v=0.11.19';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.19';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.19';
+import * as H from './hote.js?v=0.11.19';
+import * as M from './moteur.js?v=0.11.19';
+import { choixBot } from './bots.js?v=0.11.19';
+import { sonMort } from './sons.js?v=0.11.19';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.19';
+import { dire, nuitDuNarrateur, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.19';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.19';
+import { activerJouets } from './jouets.js?v=0.11.19';
+import { installerLivret, majLivret } from './livret.js?v=0.11.19';
+import { installerLeger } from './leger.js?v=0.11.19';
 
 const $app = document.getElementById('app');
 
@@ -246,6 +246,7 @@ function piloter() {
     return;
   }
   viderMinuteries();
+  nuitDuNarrateur(jeu.nuit);
   const prec = pilote.precedente;
   pilote.etapeId = e.id;
   pilote.precedente = { type: e.type, voixFin: e.voixFin || null };
@@ -698,7 +699,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.11.18';
+const VERSION = '0.11.19';
 
 function render() {
   let html;

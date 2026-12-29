@@ -102,6 +102,10 @@ export const SONS = {
   'vote-30': 'Vote : il reste 30 secondes',
 };
 
+// Versions réservées à la suite de la partie : fichier -> première nuit où il peut être joué (Ben, 29/12).
+const PREMIERE_NUIT = { 'voix/07c.mp3': 3 };
+export const versionsPermises = (urls, nuit) => (urls || []).filter((u) => nuit >= (PREMIERE_NUIT[u] || 0));
+
 // Comparaison tolérante (apostrophes, ponctuation, majuscules).
 export function normaliser(texte) {
   return String(texte).toLowerCase().replace(/[’']/g, "'").replace(/[^a-zàâäçéèêëîïôöùûüÿœ' ]+/gi, ' ').replace(/\s+/g, ' ').trim();
