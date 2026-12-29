@@ -4,7 +4,8 @@ import * as H from '../js/hote.js';
 import * as M from '../js/moteur.js';
 import { choixBot } from '../js/bots.js';
 import { compositionProposee } from '../js/roles.js';
-import { PHRASES, SONS, normaliser } from '../js/phrases.js';
+import { readFileSync } from 'node:fs';
+import { PHRASES, SONS, normaliser, versionsPermises } from '../js/phrases.js';
 
 function rng(graine) {
   let s = graine >>> 0;
@@ -214,6 +215,14 @@ test('égalité entre un joueur et le vote blanc : le Maire tranche, il peut cho
   assert.equal(p.jeu.courant.blancPossible, true);
   assert.ok(M.repondre(p, maire, { cibles: [], blanc: true }).ok);
   assert.equal(p.joueurs.filter((x) => x.vivant).length, vivants);
+});
+
+test('la version 07c n’est permise qu’à partir de la nuit 3', () => {
+  const { fichiers } = JSON.parse(readFileSync(new URL('../voix/voix.json', import.meta.url), 'utf8'));
+  const [c, autres] = ['voix/07c.mp3', fichiers['07'].filter((u) => u !== 'voix/07c.mp3')];
+  assert.ok(fichiers['07'].includes(c) && autres.length);
+  for (const nuit of [0, 1, 2]) assert.deepEqual(versionsPermises(fichiers['07'], nuit), autres);
+  for (const nuit of [3, 4, 9]) assert.deepEqual(versionsPermises(fichiers['07'], nuit), fichiers['07']);
 });
 
 test('chaque parole sans prénom du narrateur est dans la liste à enregistrer, et ne nomme personne', () => {

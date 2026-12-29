@@ -1,10 +1,12 @@
 // Voix du narrateur, jouée par le téléphone de l'hôte : enregistrements de Ben, sinon synthèse vocale.
 
-import { PHRASES, normaliser } from './phrases.js?v=0.11.18';
-import { contexte } from './sons.js?v=0.11.18';
+import { PHRASES, normaliser, versionsPermises } from './phrases.js?v=0.11.19';
+import { contexte } from './sons.js?v=0.11.19';
 
 let voix = null;
 let actif = true;
+let nuit = 0; // nuit en cours : certaines versions d'une phrase attendent la nuit 3
+export function nuitDuNarrateur(n) { nuit = n || 0; }
 
 // Voix françaises disponibles sur cet appareil (elles dépendent du navigateur et du système).
 export function voixFrancaises() {
@@ -157,12 +159,15 @@ async function jouer(url, numero) {
 // avant de passer à la synthèse vocale (Ben, 27/12 : 72a retiré, la synthèse avait pris le relais).
 function autresVersions(url) {
   for (const liste of [...enregistrements.values(), ...sons.values()]) {
-    if (liste.includes(url)) return liste.filter((u) => u !== url);
+    if (liste.includes(url)) return versionsPermises(liste, nuit).filter((u) => u !== url);
   }
   return [];
 }
 
-const auHasard = (urls) => (urls ? urls[Math.floor(Math.random() * urls.length)] : null);
+const auHasard = (urls) => {
+  const permises = versionsPermises(urls, nuit);
+  return permises.length ? permises[Math.floor(Math.random() * permises.length)] : null;
+};
 const enregistrementDe = (texte) => (voixDeBen() ? auHasard(enregistrements.get(normaliser(texte))) : null);
 
 // Découpe un texte en morceaux { texte, url } : les phrases enregistrées par Ben, le reste en synthèse vocale.
