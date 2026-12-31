@@ -855,3 +855,6 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
    le retournement ne doit pas tourner en douce pendant ce temps (la carte rôle apparaissait un instant). */
 .tranche.en-attente .carte-vote > .retournement { animation: none !important; transform: none; }
 .tranche.en-attente .carte-vote > .retournement .recto, .tranche.en-attente .jeton-vote .retournement, .tranche.en-attente .jeton-vote .devient-mort { animation: none !important; }
+/* Ben (31/12) : deux lettres sur les cartes des joueurs, un peu plus petites pour tenir dans la carte. */
+.avatar span.deux { display: inline-block; transform: scale(.72); letter-spacing: -.02em; white-space: nowrap; }
+.choix-profil .pastille span { font-size: 1.15rem; letter-spacing: -.02em; }

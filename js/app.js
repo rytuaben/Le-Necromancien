@@ -1,16 +1,16 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.11.19';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.19';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.19';
-import * as H from './hote.js?v=0.11.19';
-import * as M from './moteur.js?v=0.11.19';
-import { choixBot } from './bots.js?v=0.11.19';
-import { sonMort } from './sons.js?v=0.11.19';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.19';
-import { dire, nuitDuNarrateur, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.19';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard } from './profils.js?v=0.11.19';
-import { activerJouets } from './jouets.js?v=0.11.19';
-import { installerLivret, majLivret } from './livret.js?v=0.11.19';
-import { installerLeger } from './leger.js?v=0.11.19';
+import qrcode from '../vendor/qrcode.mjs?v=0.11.20';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.20';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.20';
+import * as H from './hote.js?v=0.11.20';
+import * as M from './moteur.js?v=0.11.20';
+import { choixBot } from './bots.js?v=0.11.20';
+import { sonMort } from './sons.js?v=0.11.20';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.20';
+import { dire, nuitDuNarrateur, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.20';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard, initiales } from './profils.js?v=0.11.20';
+import { activerJouets } from './jouets.js?v=0.11.20';
+import { installerLivret, majLivret } from './livret.js?v=0.11.20';
+import { installerLeger } from './leger.js?v=0.11.20';
 
 const $app = document.getElementById('app');
 
@@ -449,7 +449,7 @@ function vueAccueil() {
       </div>
       <label>Ta couleur à table</label>
       <div class="choix-profil" role="radiogroup" aria-label="Couleur du profil">
-        ${PROFILS.map((p) => `<label class="pastille" title="${p.nom}"><input type="radio" name="profil" value="${p.id}" ${monProfil() === p.id ? 'checked' : ''}><span style="${styleProfil(p.id)}">${esc((prenom || '?')[0].toLocaleUpperCase('fr-BE'))}</span></label>`).join('')}
+        ${PROFILS.map((p) => `<label class="pastille" title="${p.nom}"><input type="radio" name="profil" value="${p.id}" ${monProfil() === p.id ? 'checked' : ''}><span style="${styleProfil(p.id)}">${esc(initiales(prenom))}</span></label>`).join('')}
       </div>
     </section>
     ${codeDansLien ? `
@@ -699,7 +699,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.11.19';
+const VERSION = '0.11.20';
 
 function render() {
   let html;
@@ -1346,8 +1346,8 @@ $app.addEventListener('click', (e) => {
 // L'initiale des pastilles de couleur suit le prénom tapé.
 $app.addEventListener('input', (e) => {
   if (e.target.id !== 'prenom') return;
-  const initiale = (e.target.value.trim()[0] || '?').toLocaleUpperCase('fr-BE');
-  for (const el of $app.querySelectorAll('.pastille span')) el.textContent = initiale;
+  const i = initiales(e.target.value);
+  for (const el of $app.querySelectorAll('.pastille span')) el.textContent = i;
 });
 
 $app.addEventListener('keydown', (e) => {
