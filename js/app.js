@@ -1,16 +1,16 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.11.21';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.21';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.21';
-import * as H from './hote.js?v=0.11.21';
-import * as M from './moteur.js?v=0.11.21';
-import { choixBot } from './bots.js?v=0.11.21';
-import { sonMort } from './sons.js?v=0.11.21';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.21';
-import { dire, nuitDuNarrateur, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.21';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard, initiales } from './profils.js?v=0.11.21';
-import { activerJouets } from './jouets.js?v=0.11.21';
-import { installerLivret, majLivret } from './livret.js?v=0.11.21';
-import { installerLeger } from './leger.js?v=0.11.21';
+import qrcode from '../vendor/qrcode.mjs?v=0.11.22';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.22';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.22';
+import * as H from './hote.js?v=0.11.22';
+import * as M from './moteur.js?v=0.11.22';
+import { choixBot } from './bots.js?v=0.11.22';
+import { sonMort } from './sons.js?v=0.11.22';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.22';
+import { dire, nuitDuNarrateur, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.22';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard, initiales } from './profils.js?v=0.11.22';
+import { activerJouets } from './jouets.js?v=0.11.22';
+import { installerLivret, majLivret } from './livret.js?v=0.11.22';
+import { installerLeger } from './leger.js?v=0.11.22';
 
 const $app = document.getElementById('app');
 
@@ -694,7 +694,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.11.21';
+const VERSION = '0.11.22';
 
 function render() {
   let html;
