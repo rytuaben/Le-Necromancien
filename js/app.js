@@ -1,16 +1,16 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.11.28';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.28';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.28';
-import * as H from './hote.js?v=0.11.28';
-import * as M from './moteur.js?v=0.11.28';
-import { choixBot } from './bots.js?v=0.11.28';
-import { sonMort } from './sons.js?v=0.11.28';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.28';
-import { dire, nuitDuNarrateur, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.28';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard, initiales } from './profils.js?v=0.11.28';
-import { activerJouets } from './jouets.js?v=0.11.28';
-import { installerLivret, majLivret } from './livret.js?v=0.11.28';
-import { installerLeger } from './leger.js?v=0.11.28';
+import qrcode from '../vendor/qrcode.mjs?v=0.11.29';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.29';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.29';
+import * as H from './hote.js?v=0.11.29';
+import * as M from './moteur.js?v=0.11.29';
+import { choixBot } from './bots.js?v=0.11.29';
+import { sonMort } from './sons.js?v=0.11.29';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.29';
+import { dire, nuitDuNarrateur, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN, volumeNarrateur, reglerVolume, narrationComplete, choisirNarrationComplete } from './narrateur.js?v=0.11.29';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard, initiales } from './profils.js?v=0.11.29';
+import { activerJouets } from './jouets.js?v=0.11.29';
+import { installerLivret, majLivret } from './livret.js?v=0.11.29';
+import { installerLeger } from './leger.js?v=0.11.29';
 
 const $app = document.getElementById('app');
 
@@ -251,8 +251,11 @@ function piloter() {
   pilote.etapeId = e.id;
   pilote.precedente = { type: e.type, voixFin: e.voixFin || null };
   const textes = [];
-  if (prec && prec.voixFin && !(prec.type === 'nuit' && e.type === 'resultat')) textes.push(prec.voixFin);
-  if (e.voix) textes.push(e.voix);
+  // Ben (31/12) : en narration réduite, rien une fois le village réveillé (seulement la nuit).
+  const reduite = !narrationComplete();
+  const deNuit = (x) => ['nuit', 'intro-oeil'].includes(x.type) || (x.type === 'voix' && !x.phrase);
+  if (prec && prec.voixFin && !(prec.type === 'nuit' && e.type === 'resultat') && (!reduite || ['nuit', 'resultat'].includes(prec.type))) textes.push(prec.voixFin);
+  if (e.voix && (!reduite || deNuit(e))) textes.push(e.voix);
   const id = e.id;
   (async () => {
     for (const t of textes) {
@@ -274,8 +277,8 @@ function piloter() {
     let annonce = null;
     if (duree) pilote.minuteries.push(setTimeout(async () => { await annonce; avancerEtape(id, true); }, duree));
     // Annonce placée au bon moment dans l'étape (ex. le rôle du condamné quand sa carte se retourne).
-    if (c.voixPlus) pilote.minuteries.push(setTimeout(() => { if (ui.partie?.jeu?.courant?.id === id) annonce = dire(c.voixPlus.texte); }, c.voixPlus.delai));
-    for (const r of c.rappels || []) pilote.minuteries.push(setTimeout(() => { if (ui.partie?.jeu?.courant?.id === id) dire(r.voix); }, duree - r.reste));
+    if (c.voixPlus && (!reduite || deNuit(c))) pilote.minuteries.push(setTimeout(() => { if (ui.partie?.jeu?.courant?.id === id) annonce = dire(c.voixPlus.texte); }, c.voixPlus.delai));
+    for (const r of reduite ? [] : c.rappels || []) pilote.minuteries.push(setTimeout(() => { if (ui.partie?.jeu?.courant?.id === id) dire(r.voix); }, duree - r.reste));
     planifierBots(c);
   })();
 }
@@ -290,7 +293,13 @@ function choixVoix() {
           <label for="voix-narrateur">Voix du narrateur</label>
           <select id="voix-narrateur" data-action="choisir-voix">${options}</select>
           <button class="mini" data-action="tester-voix" aria-label="Écouter la voix">▶</button>
-        </div>`;
+        </div>
+        ${curseurVolume()}
+        <label class="case"><input type="checkbox" data-action="narration-complete" ${narrationComplete() ? 'checked' : ''}> Narration complète (sinon, seulement les réveils et les rendormis de la nuit)</label>`;
+}
+
+function curseurVolume() {
+  return `<div class="ligne volume-narrateur"><label for="volume-narrateur">Volume</label><input id="volume-narrateur" type="range" min="0" max="100" step="5" value="${Math.round(volumeNarrateur() * 100)}" aria-label="Volume du narrateur"></div>`;
 }
 
 const minuterieContinuer = { id: null };
@@ -333,7 +342,7 @@ function barreHote() {
       ${selecteur}
       ${boutons.join('')}
       <div class="ligne">
-        ${narrateurDisponible() ? `<button class="mini large" data-action="voix">${narrateurActif() ? '🔊 Voix' : '🔇 Muet'}</button>` : ''}
+        ${narrateurDisponible() ? `<button class="mini large" data-action="voix">${narrateurActif() ? '🔊 Voix' : '🔇 Muet'}</button>${curseurVolume()}` : ''}
         ${nuit || ['emporte', 'succession', 'departage', 'servante'].includes(e.type) ? '<button class="mini large" data-action="debloquer">Débloquer</button>' : ''}
       </div>
     </section>`;
@@ -694,7 +703,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.11.28';
+const VERSION = '0.11.29';
 
 function render() {
   let html;
@@ -1091,6 +1100,9 @@ const actions = {
     debloquerVoix();
     dire('Le village s’endort. Le Nécromancien se réveille.');
   },
+  'narration-complete'(el) {
+    choisirNarrationComplete(el.checked);
+  },
   'tester-voix'() {
     taire();
     debloquerVoix();
@@ -1340,6 +1352,7 @@ $app.addEventListener('click', (e) => {
 
 // L'initiale des pastilles de couleur suit le prénom tapé.
 $app.addEventListener('input', (e) => {
+  if (e.target.id === 'volume-narrateur') { reglerVolume(Number(e.target.value) / 100); return; }
   if (e.target.id !== 'prenom') return;
   const i = initiales(e.target.value);
   for (const el of $app.querySelectorAll('.pastille span')) el.textContent = i;

@@ -858,3 +858,8 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 /* Ben (31/12) : deux lettres sur les cartes des joueurs, un peu plus petites pour tenir dans la carte. */
 .avatar span.deux { display: inline-block; transform: scale(.72); letter-spacing: -.02em; white-space: nowrap; }
 .choix-profil .pastille span { font-size: 1.15rem; letter-spacing: -.02em; }
+/* Volume du narrateur (Ben, 31/12) */
+.volume-narrateur { display: flex; align-items: center; gap: 8px; }
+.volume-narrateur input[type="range"] { flex: 1; min-width: 80px; accent-color: var(--parchemin); padding: 0; border: 0; background: none; }
+.barre-hote .volume-narrateur { flex: 1; }
+.barre-hote .volume-narrateur label { display: none; }
