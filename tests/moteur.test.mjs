@@ -292,3 +292,36 @@ test('un joueur commence infecté (jamais Fille de joie, Ermite ni Sorcière) ; 
     if (k === 0) assert.equal(etapeRole(p, 'necromancien').nb, 1);
   }
 });
+
+test('sans Maire : pas d’élection, une égalité mène à un second vote entre les ex aequo', () => {
+  const p = H.creerPartie('T', 'h', 'Ben'); H.fixerBots(p, 6); p.composition = compositionProposee(6); H.distribuer(p);
+  M.demarrerJeu(p, { maire: false });
+  let vu = false;
+  for (let i = 0; i < 4000 && !p.jeu.vainqueur; i++) {
+    const e = p.jeu.courant;
+    assert.notEqual(e.type, 'election');
+    assert.notEqual(e.type, 'departage');
+    if (e.type === 'vote' && !e.second) {
+      // Égalité forcée entre deux joueurs vivants.
+      const v = p.joueurs.filter((x) => x.vivant).map((x) => x.token);
+      const [a, b] = v;
+      v.forEach((t, k) => { e.reponses[t] = t === a ? b : t === b ? a : (k % 2 ? a : b); });
+      M.avancer(p, true);
+      continue;
+    }
+    if (e.type === 'vote' && e.second) {
+      vu = true;
+      assert.ok(e.cibles.length >= 2 || e.cibles.length === 1);
+      for (const t of e.acteurs) e.reponses[t] = null; // tout le monde vote blanc : personne ne meurt
+      const avant = p.joueurs.filter((x) => x.vivant).length;
+      M.avancer(p, true);
+      while (p.jeu.courant.type === 'depouillement') M.avancer(p);
+      assert.equal(p.joueurs.filter((x) => x.vivant).length, avant);
+      break;
+    }
+    const w = (e.acteurs || []).filter((t) => e.reponses[t] === undefined);
+    if (!w.length) { M.avancer(p); continue; }
+    const r = choixBot(p, w[0]); if (r === null) { M.avancer(p); continue; } M.repondre(p, w[0], r);
+  }
+  assert.ok(vu, 'second vote atteint');
+});

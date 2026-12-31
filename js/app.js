@@ -1,16 +1,16 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.11.22';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.22';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.22';
-import * as H from './hote.js?v=0.11.22';
-import * as M from './moteur.js?v=0.11.22';
-import { choixBot } from './bots.js?v=0.11.22';
-import { sonMort } from './sons.js?v=0.11.22';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.22';
-import { dire, nuitDuNarrateur, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.22';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard, initiales } from './profils.js?v=0.11.22';
-import { activerJouets } from './jouets.js?v=0.11.22';
-import { installerLivret, majLivret } from './livret.js?v=0.11.22';
-import { installerLeger } from './leger.js?v=0.11.22';
+import qrcode from '../vendor/qrcode.mjs?v=0.11.23';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.23';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.23';
+import * as H from './hote.js?v=0.11.23';
+import * as M from './moteur.js?v=0.11.23';
+import { choixBot } from './bots.js?v=0.11.23';
+import { sonMort } from './sons.js?v=0.11.23';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.23';
+import { dire, nuitDuNarrateur, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.23';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard, initiales } from './profils.js?v=0.11.23';
+import { activerJouets } from './jouets.js?v=0.11.23';
+import { installerLivret, majLivret } from './livret.js?v=0.11.23';
+import { installerLeger } from './leger.js?v=0.11.23';
 
 const $app = document.getElementById('app');
 
@@ -560,6 +560,7 @@ function vueHote() {
       ${vueCarte(moi.role, moi.nom)}
       <section class="panneau">
         <h2>Réglages de la partie</h2>
+        <label class="case"><input type="checkbox" data-action="reglage" data-cle="sansMaire" ${r.sansMaire ? '' : 'checked'} data-inverse="1"> Élire un Maire (il tranche les égalités ; sinon, second vote rapide)</label>
         <label class="case"><input type="checkbox" data-action="reglage" data-cle="gardeUneSeule" ${r.gardeUneSeule ? 'checked' : ''}> Le Garde ne bloque qu'une seule attaque</label>
         ${p.joueurs.some((j) => j.estBot) ? `<label class="case"><input type="checkbox" data-action="reglage" data-cle="controleBots" ${r.controleBots ? 'checked' : ''}> Mode test : voir l'écran des bots et jouer à leur place</label>` : ''}
         <div class="ligne reglage-bots">
@@ -694,7 +695,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.11.22';
+const VERSION = '0.11.23';
 
 function render() {
   let html;
@@ -1206,7 +1207,7 @@ const actions = {
     render();
   },
   reglage(el) {
-    ui.partie.reglages = { ...(ui.partie.reglages || {}), [el.dataset.cle]: el.checked };
+    ui.partie.reglages = { ...(ui.partie.reglages || {}), [el.dataset.cle]: el.dataset.inverse ? !el.checked : el.checked };
     sauverPartie();
   },
   'debat-plus'() {
@@ -1224,6 +1225,7 @@ const actions = {
     const r = ui.partie.reglages || {};
     M.demarrerJeu(ui.partie, {
       gardeToutesAttaques: !r.gardeUneSeule,
+      maire: !r.sansMaire,
       revelerEtatALaMort: true, // Ben : toujours annoncé, sinon personne ne sait s'il avance
       minuteurDebat: r.minuteurDebat || 180,
     });

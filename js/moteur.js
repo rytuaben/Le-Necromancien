@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.11.22';
+import { ROLE_PAR_ID } from './roles.js?v=0.11.23';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -15,6 +15,8 @@ export const REGLAGES_PAR_DEFAUT = {
   minuteurDebat: 180, // secondes
   succube: 'normal', // essai d'équilibrage : normal | nuit | soignable | revelee
   infecteAuDepart: true, // Ben (27/12) : un joueur au hasard commence la partie infecté
+  maire: true, // Ben (31/12) : sans Maire, une égalité se règle par un second vote rapide
+  minuteurSecondVote: 60, // secondes
 };
 
 // ------------------------------------------------------------------ Outils
@@ -731,6 +733,24 @@ function etapeVote(partie, type) {
   };
 }
 
+// Ben (31/12) : partie sans Maire : à égalité, le village revote vite, seulement entre les ex aequo.
+function etapeSecondVote(partie, candidats) {
+  const duree = (partie.jeu.reglages.minuteurSecondVote || 60) * 1000;
+  const noms = candidats.map((t) => j(partie, t).nom);
+  // Égalité entre un joueur et le vote blanc : on revote entre lui et le vote blanc.
+  const liste = noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : `${noms[0]} et le vote blanc`;
+  return {
+    type: 'vote',
+    second: true,
+    acteurs: vivants(partie).map((x) => x.token),
+    cibles: candidats,
+    voix: [parole('Égalité ! Le village vote une seconde fois, seulement entre les joueurs à égalité.', `Égalité ! Le village vote une seconde fois, entre ${liste}.`, 'second-vote')],
+    consigne: `Égalité : vote à nouveau, seulement entre ${liste}. Si l’égalité persiste, personne n’est condamné.`,
+    duree,
+    rappels: duree > 30000 ? [{ reste: 30000, voix: [sonSeul('vote-30')] }] : [],
+  };
+}
+
 // Rythme du résultat du vote (partagé avec l'écran) : chaque rang a la scène pour lui PAS_RANG secondes,
 // du 3e au 1er ; la carte du condamné se retourne T_RETOURNE_APRES secondes après l'arrivée du 1er.
 export const PAS_RANG = 3.6;
@@ -780,7 +800,7 @@ function clotureVote(partie, e, ecoule = false) {
     type: 'depouillement', acteurs: [], classement, blancs, blancGagne, egaliteTotale,
     // Ben : aucun vote n'est anonyme, chacun voit qui a voté contre qui.
     votes: Object.entries(e.reponses).map(([votant, cible]) => ({ votant, cible })),
-    duree: Math.round((debutPremier(classement.length) + 16) * 1000), voix: [parole('Voici le résultat du vote.', undefined, jeu.jour === 1 ? 'vote-resultat-1' : ecoule && Math.random() < 1 / 3 ? 'vote-ecoule' : null)],
+    duree: Math.round((debutPremier(classement.length) + 16) * 1000), voix: [parole('Voici le résultat du vote.', undefined, jeu.jour === 1 && !e.second ? 'vote-resultat-1' : ecoule && Math.random() < 1 / 3 ? 'vote-ecoule' : null)],
   } : null;
   if (!enTete.length) {
     annoncer(partie, 'Personne n’a reçu de vote : personne n’est condamné aujourd’hui.');
@@ -795,7 +815,14 @@ function clotureVote(partie, e, ecoule = false) {
     const maire = j(partie, jeu.maire);
     const joueursEnTete = enTete.filter((t) => t !== 'blanc');
     const blancPossible = enTete.includes('blanc');
-    if (maire && maire.vivant) {
+    if (jeu.reglages.maire === false && !e.second && joueursEnTete.length >= 1) {
+      // Sans Maire : second vote entre les ex aequo (le vote blanc reste possible).
+      jeu.file.unshift({ type: 'second-vote', candidats: joueursEnTete });
+      if (depouillement) depouillement.secondVote = true;
+    } else if (e.second) {
+      if (depouillement) depouillement.encoreEgalite = true;
+      annoncer(partie, 'Encore une égalité : personne n’est condamné aujourd’hui.');
+    } else if (maire && maire.vivant) {
       jeu.file.unshift({ type: 'departage', acteurs: [maire.token], cibles: joueursEnTete, blancPossible, voix: 'Égalité ! Le Maire doit trancher.',
         consigne: blancPossible ? 'Égalité avec le vote blanc : choisis qui est condamné, ou le vote blanc (personne).' : 'Égalité : choisis qui est condamné.' });
     } else {
@@ -930,7 +957,7 @@ function suivante(partie) {
     jeu.courant = nouvelleEtape(jeu, { type: 'matin', acteurs: [], annonces: [...jeu.annonces], voix: [...(jeu.paroles || jeu.annonces)] });
     // Puis la journée : élection du Maire le premier jour, débat, vote.
     const jour = [];
-    if (jeu.jour === 1 && !jeu.maire) jour.push({ type: 'election' });
+    if (jeu.jour === 1 && !jeu.maire && jeu.reglages.maire !== false) jour.push({ type: 'election' });
     jour.push({ type: 'vote' });
     jeu.file.push(...jour);
     return;
@@ -939,6 +966,14 @@ function suivante(partie) {
     jeu.annonces = [];
     jeu.paroles = [];
     jeu.courant = nouvelleEtape(jeu, etapeVote(partie, item.type));
+    return;
+  }
+  if (item.type === 'second-vote') {
+    jeu.annonces = [];
+    jeu.paroles = [];
+    const candidats = item.candidats.filter((t) => j(partie, t)?.vivant);
+    if (!candidats.length) return suivante(partie);
+    jeu.courant = nouvelleEtape(jeu, etapeSecondVote(partie, candidats));
     return;
   }
   if (item.type === 'debat') {
@@ -1049,6 +1084,7 @@ export function vueJeu(partie, token) {
       debut: e.debut || null,
       monTour,
       observateur,
+      second: !!e.second,
       annonces: e.annonces || null,
       vainqueur: e.vainqueur || null,
       commentNecro: e.commentNecro || null,
@@ -1072,6 +1108,8 @@ export function vueJeu(partie, token) {
         blancs: dep.blancs,
         blancGagne: !!dep.blancGagne,
         egaliteTotale: !!dep.egaliteTotale,
+        secondVote: !!dep.secondVote,
+        encoreEgalite: !!dep.encoreEgalite,
         classement: dep.classement.map((c) => ({
           blanc: !!c.blanc,
           joueur: c.blanc ? null : partie.joueurs.findIndex((x) => x.token === c.token),

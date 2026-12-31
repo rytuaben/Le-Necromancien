@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.22';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.22';
-import { avatar } from './profils.js?v=0.11.22';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.23';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.23';
+import { avatar } from './profils.js?v=0.11.23';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -418,6 +418,8 @@ function ecranDepouillement(vue, etape) {
       ${mort?.eclipse ? `<p class="annonce-vote eclipse" style="--d:${(T_RETOURNE + 5.8).toFixed(2)}s">Une mystérieuse éclipse plonge le village dans une nuit ténébreuse. Un rire démoniaque résonne : le Nécromancien a transmis tous ses pouvoirs à sa Succube. La partie continue.</p>` : ''}
       ${d.blancGagne ? `<p class="grand annonce-vote" style="--d:${(t1 + 2).toFixed(2)}s">Le vote blanc l’emporte : personne n’est condamné.</p>` : ''}
       ${d.egaliteTotale ? `<p class="grand annonce-vote" style="--d:${(t1 + 2).toFixed(2)}s">Égalité entre plus de trois : comme un vote blanc, personne n’est condamné.</p>` : ''}
+      ${d.secondVote ? `<p class="grand annonce-vote" style="--d:${(t1 + 2).toFixed(2)}s">Égalité : le village vote une seconde fois, seulement entre les ex aequo.</p>` : ''}
+      ${d.encoreEgalite ? `<p class="grand annonce-vote" style="--d:${(t1 + 2).toFixed(2)}s">Encore une égalité : personne n’est condamné aujourd’hui.</p>` : ''}
       ${lignesAutres ? `<div class="autres-votes" style="--d:${tAutres}s"><p class="titre-rang">Détail des votes</p><ul>${lignesAutres}</ul></div>` : ''}
     </section>`;
 }
@@ -563,7 +565,7 @@ function ecranJour(vue, etape, selection, debut) {
       </section>`;
   }
   if (etape.type === 'vote' || etape.type === 'election') {
-    const titre = etape.type === 'election' ? 'Élection du Maire' : 'Vote du village';
+    const titre = etape.type === 'election' ? 'Élection du Maire' : etape.second ? 'Second vote' : 'Vote du village';
     if (etape.monTour) {
       const dejaVote = (etape.monVote !== null && etape.monVote !== undefined) || etape.monVoteBlanc;
       const blanc = etape.type === 'vote'

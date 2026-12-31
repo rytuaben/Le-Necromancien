@@ -1,8 +1,8 @@
 // Livret des règles et des rôles (Ben, 26/12) : ouvert avant la partie, pendant la journée,
 // et à tout moment pour les morts. Il vit hors du rendu de l'app pour ne jamais être redessiné.
 
-import { ROLES, imageRole } from './roles.js?v=0.11.22';
-import { modeLeger, legerAuto, choisirLeger } from './leger.js?v=0.11.22';
+import { ROLES, imageRole } from './roles.js?v=0.11.23';
+import { modeLeger, legerAuto, choisirLeger } from './leger.js?v=0.11.23';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -33,7 +33,7 @@ const REGLES = `
   <h3>Le jour</h3>
   <ul>
     <li>Le narrateur annonce les morts de la nuit. Leur carte est retournée, et leur jeton d'état aussi.</li>
-    <li>Le premier jour, le village élit son <strong>Maire</strong>. En cas d'égalité au vote, c'est lui qui tranche.</li>
+    <li>Le premier jour, le village élit son <strong>Maire</strong>. En cas d'égalité au vote, c'est lui qui tranche. Si l'hôte a désactivé le Maire, une égalité mène à un second vote rapide entre les ex aequo ; une nouvelle égalité, et personne n'est condamné.</li>
     <li>Le village <strong>débat</strong>, puis vote sur les téléphones. Tu peux changer ton vote jusqu'à la fin du temps, ou voter blanc.</li>
     <li>Le joueur qui a le plus de votes est condamné. Le vote du Corbeau compte en plus. Si le vote blanc l'emporte, personne ne meurt.</li>
     <li>Avant que la carte du condamné soit retournée, la Servante peut se dévoiler et prendre sa place.</li>

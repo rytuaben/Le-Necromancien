@@ -19,6 +19,7 @@ SPECIAUX = {
     '02 mort pendant la nuit': 'lever-mort',
     'annonce des résultats 1re nuit': 'vote-resultat-1',
     'résultats des votes': 'vote-ecoule',
+    'second vote': 'second-vote',
     'résultats vote a': '39b',
     'révélation du choix du maire': '40b',
     '03 suite': 'garde-suite',

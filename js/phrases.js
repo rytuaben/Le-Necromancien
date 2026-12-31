@@ -101,6 +101,7 @@ export const SONS = {
   'vote-120': 'Vote : il reste 2 minutes',
   'vote-60': 'Vote : il reste 1 minute',
   'vote-30': 'Vote : il reste 30 secondes',
+  'second-vote': 'Partie sans Maire, égalité : le village vote une seconde fois entre les ex aequo (fichier « second vote »)',
 };
 
 // Versions réservées à la suite de la partie : fichier -> première nuit où il peut être joué (Ben, 29/12).
