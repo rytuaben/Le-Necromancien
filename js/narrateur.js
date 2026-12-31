@@ -1,7 +1,7 @@
 // Voix du narrateur, jouée par le téléphone de l'hôte : enregistrements de Ben, sinon synthèse vocale.
 
-import { PHRASES, normaliser, versionsPermises } from './phrases.js?v=0.11.28';
-import { contexte } from './sons.js?v=0.11.28';
+import { PHRASES, normaliser, versionsPermises } from './phrases.js?v=0.11.29';
+import { contexte } from './sons.js?v=0.11.29';
 
 let voix = null;
 let actif = true;
@@ -13,6 +13,30 @@ export function voixFrancaises() {
   if (!('speechSynthesis' in window)) return [];
   return speechSynthesis.getVoices().filter((v) => v.lang && v.lang.toLowerCase().startsWith('fr'));
 }
+
+// Réglages du narrateur sur le téléphone de l'hôte (Ben, 31/12) : volume, et narration complète ou réduite.
+// Réduite : seulement les réveils et les rendormis de la nuit, sans les suites ni les versions longues.
+const CLE_VOLUME = 'necro-volume-narrateur';
+const CLE_COMPLETE = 'necro-narration-complete';
+const lireLocal = (cle, defaut) => { try { const v = localStorage.getItem(cle); return v === null ? defaut : v; } catch { return defaut; } };
+let volume = Math.min(1, Math.max(0, Number(lireLocal(CLE_VOLUME, '1')) || 0));
+let complete = lireLocal(CLE_COMPLETE, '1') === '1';
+export const volumeNarrateur = () => volume;
+export function reglerVolume(v) {
+  volume = Math.min(1, Math.max(0, v));
+  try { localStorage.setItem(CLE_VOLUME, String(volume)); } catch { /* navigation privée */ }
+  if (gainCourant) gainCourant.gain.value = volume;
+}
+export const narrationComplete = () => complete;
+export function choisirNarrationComplete(oui) {
+  complete = !!oui;
+  try { localStorage.setItem(CLE_COMPLETE, complete ? '1' : '0'); } catch { /* navigation privée */ }
+}
+// Sons ignorés en narration réduite : les suites et les versions longues (la phrase habituelle les remplace).
+const SONS_DE_LA_NARRATION_COMPLETE = new Set(['nuit-1', 'infectes-1', 'infectes-bis-1', 'necromancien-fille', 'necromancien-dodo-fille',
+  'necromancien-succube', 'necromancien-dodo-succube', 'fanatique-suite', 'garde-suite', 'tavernier-suite', 'sorciere-suite',
+  'savant-fou-suite', 'corbeau-suite', 'aveugle-suite']);
+let gainCourant = null;
 
 // La voix enregistrée de Ben est le choix par défaut ; une voix de synthèse la remplace entièrement.
 export const VOIX_BEN = 'ben';
@@ -85,6 +109,7 @@ function direSynthese(texte) {
     const u = new SpeechSynthesisUtterance(texte);
     u.lang = voix?.lang || 'fr-FR';
     if (voix) u.voice = voix;
+    u.volume = volume;
     u.rate = 0.95;
     u.pitch = 0.9;
     let fini = false;
@@ -144,7 +169,11 @@ async function jouer(url, numero) {
   return new Promise((resolve) => {
     const source = c.createBufferSource();
     source.buffer = tampon;
-    source.connect(c.destination);
+    const gain = c.createGain();
+    gain.gain.value = volume;
+    source.connect(gain);
+    gain.connect(c.destination);
+    gainCourant = gain;
     const finir = () => { if (sourceCourante === source) sourceCourante = null; resolve(true); };
     source.onended = finir;
     setTimeout(finir, tampon.duration * 1000 + 1500); // filet si le son est suspendu en cours de route
@@ -191,6 +220,12 @@ function enMorceaux(p) {
   // `court` : la phrase courte passe avant le son, dès qu'elle est enregistrée.
   const courte = p.court && enregistrementDe(p.dire);
   if (courte) return [{ texte: p.sinon, url: courte }];
+  if (!complete && SONS_DE_LA_NARRATION_COMPLETE.has(p.son)) {
+    // Narration réduite : la phrase habituelle seule, sans la suite ni la version longue.
+    if (!p.dire) return [];
+    const url = enregistrementDe(p.dire);
+    return url ? [{ texte: p.sinon, url }] : decouper(p.sinon);
+  }
   const propre = p.son && voixDeBen() && auHasard(sons.get(p.son));
   // `avant` : phrase habituelle dont ce son est la suite.
   if (propre) return [...(p.avant ? decouper(p.avant) : []), { texte: p.sinon || '', url: propre }];
