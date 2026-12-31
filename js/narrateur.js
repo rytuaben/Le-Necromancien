@@ -1,7 +1,7 @@
 // Voix du narrateur, jouée par le téléphone de l'hôte : enregistrements de Ben, sinon synthèse vocale.
 
-import { PHRASES, normaliser, versionsPermises } from './phrases.js?v=0.11.26';
-import { contexte } from './sons.js?v=0.11.26';
+import { PHRASES, normaliser, versionsPermises } from './phrases.js?v=0.11.27';
+import { contexte } from './sons.js?v=0.11.27';
 
 let voix = null;
 let actif = true;
@@ -188,6 +188,9 @@ function decouper(texte) {
 
 function enMorceaux(p) {
   if (typeof p === 'string') return decouper(p);
+  // `court` : la phrase courte passe avant le son, dès qu'elle est enregistrée.
+  const courte = p.court && enregistrementDe(p.dire);
+  if (courte) return [{ texte: p.sinon, url: courte }];
   const propre = p.son && voixDeBen() && auHasard(sons.get(p.son));
   // `avant` : phrase habituelle dont ce son est la suite.
   if (propre) return [...(p.avant ? decouper(p.avant) : []), { texte: p.sinon || '', url: propre }];

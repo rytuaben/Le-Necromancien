@@ -115,6 +115,21 @@ test("Ermite infecté : en folie, agit juste après, meurt d'épuisement, l'Aveu
   assert.equal(M.verifierVictoire(p), null);
 });
 
+test('la Succube est expliquée à son premier réveil, puis annoncée en une phrase (Ben, 31/12)', () => {
+  const p = partieDeBots(8, 11, { necromancien: 1, 'fille-de-joie': 1, villageois: 6 });
+  trouver(p, 'fille-de-joie').etat = 'infecte';
+  const courts = [];
+  for (let k = 0; k < 3; k++) {
+    p.jeu.file = [{ cle: 'necromancien' }, { type: 'pause' }];
+    M.avancer(p);
+    const [v] = p.jeu.courant.voix;
+    assert.equal(v.son, 'necromancien-succube');
+    assert.equal(normaliser(v.dire), normaliser(PHRASES.find(([n]) => n === '08')[1]));
+    courts.push(v.court);
+  }
+  assert.deepEqual(courts, [false, true, true]);
+});
+
 test('Succube reprend le rôle à la mort du Nécromancien', () => {
   const p = partieDeBots(6, 11, { necromancien: 1, 'fille-de-joie': 1, villageois: 4 });
   const necro = trouver(p, 'necromancien');

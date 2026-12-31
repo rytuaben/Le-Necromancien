@@ -95,7 +95,7 @@ export const SONS = {
   'necromancien-fille': 'Après 07, premier réveil, si la Fille de joie est en jeu',
   'necromancien-dodo-fille': 'Après 09, premier réveil, si la Fille de joie est en jeu',
   'necromancien-dodo-succube': 'Après 09 quand la Succube s’est réveillée aussi (à la place de 38)',
-  'necromancien-succube': 'Après 07 quand la Succube se réveille aussi (à la place de 08)',
+  'necromancien-succube': 'Après 07, la première fois que la Succube se réveille aussi (ensuite : 08 seule)',
   'tavernier-suite': 'Après 17, premier réveil',
   'sorciere-suite': 'Après 19, premier réveil',
   'savant-fou-suite': 'Après 21, premier réveil',

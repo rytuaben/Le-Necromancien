@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.11.26';
+import { ROLE_PAR_ID } from './roles.js?v=0.11.27';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -234,10 +234,13 @@ function etapeDeNuit(partie, cle, options = {}) {
       const cibles = vivants(partie).filter((x) => x.token !== acteur.token && x.etat === 'sain').map((x) => x.token);
       const succube = partie.joueurs.find((x) => x.vivant && x.role === 'fille-de-joie' && x.etat === 'infecte');
       // Ben (26/12) : au premier réveil, rappel que la Fille de joie peut espionner ; on lui dit ensuite de refermer les yeux.
+      // Ben (31/12) : la première fois, 07 puis l'explication de la Succube ; ensuite, une seule phrase courte (08).
+      const dejaSuccube = !!jeu.reveils?.succube;
+      if (succube) jeu.reveils = { ...(jeu.reveils || {}), succube: true };
       const fille = premiere && !succube && partie.joueurs.some((x) => x.vivant && x.role === 'fille-de-joie');
       return {
         ...base,
-        voix: fille ? [base.voix, sonSeul('necromancien-fille')] : succube ? [{ ...parole('Le Nécromancien et sa Succube se réveillent.'), avant: base.voix, son: 'necromancien-succube' }] : base.voix,
+        voix: fille ? [base.voix, sonSeul('necromancien-fille')] : succube ? [{ ...parole('Le Nécromancien et sa Succube se réveillent.'), avant: base.voix, son: 'necromancien-succube', court: dejaSuccube }] : base.voix,
         voixFin: succube ? [{ ...parole('Le Nécromancien et sa Succube se rendorment.'), avant: base.voixFin, son: 'necromancien-dodo-succube' }]
           : fille ? [base.voixFin, sonSeul('necromancien-dodo-fille')] : base.voixFin,
         acteurs: [acteur.token],
