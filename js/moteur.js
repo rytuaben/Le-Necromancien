@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.11.21';
+import { ROLE_PAR_ID } from './roles.js?v=0.11.22';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -235,8 +235,8 @@ function etapeDeNuit(partie, cle, options = {}) {
       return {
         ...base,
         voix: fille ? [base.voix, sonSeul('necromancien-fille')] : succube ? [{ ...parole('Le Nécromancien et sa Succube se réveillent.'), avant: base.voix, son: 'necromancien-succube' }] : base.voix,
-        voixFin: succube ? [{ ...parole('Le Nécromancien et sa Succube se rendorment.'), avant: base.voixFin, son: 'necromancien-dodo' }]
-          : fille ? [base.voixFin, sonSeul('necromancien-dodo')] : base.voixFin,
+        voixFin: succube ? [{ ...parole('Le Nécromancien et sa Succube se rendorment.'), avant: base.voixFin, son: 'necromancien-dodo-succube' }]
+          : fille ? [base.voixFin, sonSeul('necromancien-dodo-fille')] : base.voixFin,
         acteurs: [acteur.token],
         observateurs: succube ? [succube.token] : [],
         cibles,
