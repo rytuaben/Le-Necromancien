@@ -1,16 +1,16 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.11.20';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.20';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.20';
-import * as H from './hote.js?v=0.11.20';
-import * as M from './moteur.js?v=0.11.20';
-import { choixBot } from './bots.js?v=0.11.20';
-import { sonMort } from './sons.js?v=0.11.20';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.20';
-import { dire, nuitDuNarrateur, jouerIntro, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.20';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard, initiales } from './profils.js?v=0.11.20';
-import { activerJouets } from './jouets.js?v=0.11.20';
-import { installerLivret, majLivret } from './livret.js?v=0.11.20';
-import { installerLeger } from './leger.js?v=0.11.20';
+import qrcode from '../vendor/qrcode.mjs?v=0.11.21';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.21';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.21';
+import * as H from './hote.js?v=0.11.21';
+import * as M from './moteur.js?v=0.11.21';
+import { choixBot } from './bots.js?v=0.11.21';
+import { sonMort } from './sons.js?v=0.11.21';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.21';
+import { dire, nuitDuNarrateur, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN } from './narrateur.js?v=0.11.21';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard, initiales } from './profils.js?v=0.11.21';
+import { activerJouets } from './jouets.js?v=0.11.21';
+import { installerLivret, majLivret } from './livret.js?v=0.11.21';
+import { installerLeger } from './leger.js?v=0.11.21';
 
 const $app = document.getElementById('app');
 
@@ -255,10 +255,6 @@ function piloter() {
   if (e.voix) textes.push(e.voix);
   const id = e.id;
   (async () => {
-    if (pilote.intro) {
-      pilote.intro = false;
-      await jouerIntro();
-    }
     for (const t of textes) {
       if (ui.partie?.jeu?.courant?.id !== id) return;
       await dire(t, (signal) => {
@@ -565,7 +561,6 @@ function vueHote() {
       <section class="panneau">
         <h2>Réglages de la partie</h2>
         <label class="case"><input type="checkbox" data-action="reglage" data-cle="gardeUneSeule" ${r.gardeUneSeule ? 'checked' : ''}> Le Garde ne bloque qu'une seule attaque</label>
-        <label class="case"><input type="checkbox" data-action="reglage" data-cle="intro" ${r.intro ? 'checked' : ''}> Jouer le discours d'introduction au lancement</label>
         ${p.joueurs.some((j) => j.estBot) ? `<label class="case"><input type="checkbox" data-action="reglage" data-cle="controleBots" ${r.controleBots ? 'checked' : ''}> Mode test : voir l'écran des bots et jouer à leur place</label>` : ''}
         <div class="ligne reglage-bots">
           <label>Débat et vote</label>
@@ -699,7 +694,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.11.20';
+const VERSION = '0.11.21';
 
 function render() {
   let html;
@@ -1234,7 +1229,6 @@ const actions = {
     });
     pilote.etapeId = null;
     pilote.precedente = null;
-    pilote.intro = !!r.intro;
     diffuser();
     piloter();
   },
