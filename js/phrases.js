@@ -75,6 +75,8 @@ export const PHRASES = [
   ['72', 'Cette personne était saine.'],
   ['73', 'Cette personne était infectée.'],
   ['74', 'Cette personne était en folie.'],
+  ['75', 'Le vote blanc l’emporte : personne n’est condamné aujourd’hui.'],
+  ['76', 'Le village n’a pas réussi à se mettre d’accord : personne n’est condamné aujourd’hui.'],
 ];
 
 // Enregistrements de Ben propres à un moment du jeu. Sans fichier, la phrase numérotée habituelle est
@@ -88,6 +90,7 @@ export const SONS = {
   'ermite-2': 'Réveil de l’Ermite, deuxième nuit de folie (à la place de 10)',
   'infectes-1': 'Premier réveil des infectés (à la place de 14)',
   'infectes-bis-1': 'Second réveil des infectés, première nuit (à la place de 15)',
+  'fanatique-suite': 'Après 05, premier réveil',
   'garde-suite': 'Après 03, premier réveil',
   'necromancien-fille': 'Après 07, premier réveil, si la Fille de joie est en jeu',
   'necromancien-dodo-fille': 'Après 09, premier réveil, si la Fille de joie est en jeu',

@@ -11,11 +11,12 @@ import json, re, subprocess, sys, unicodedata
 from pathlib import Path
 import numpy as np
 
-# Enregistrements écartés par Ben (mauvaise formulation) : jamais repris.
-ECARTES = {'72a'}
+# Enregistrements écartés ou remplacés par Ben : jamais repris.
+# 72a : mauvaise formulation ; 01a : remplacé par 01a v2 ; 09 suite : divisé en deux (31/12).
+ECARTES = {'72a', '01a', '09 suite'}
 
 SPECIAUX = {
-    '01a': 'nuit-1',
+    '01a v2': 'nuit-1',
     '02 mort pendant la nuit': 'lever-mort',
     'annonce des résultats 1re nuit': 'vote-resultat-1',
     'résultats des votes': 'vote-ecoule',
@@ -23,8 +24,8 @@ SPECIAUX = {
     'résultats vote a': '39b',
     'révélation du choix du maire': '40b',
     '03 suite': 'garde-suite',
+    '05 suite': 'fanatique-suite',
     '07 suite fille de joie': 'necromancien-fille',
-    '09 suite': 'necromancien-dodo',  # ancienne version commune, voir COMMUN
     '09 suite fille de joie': 'necromancien-dodo-fille',
     '09 suite succube': 'necromancien-dodo-succube',
     '07 suite succube': 'necromancien-succube',
@@ -43,8 +44,6 @@ SPECIAUX = {
     'annonce 30 secondes avant la clôture du vote': 'vote-30',
     "43 et 44 (à jouer après l'annonce de l'ermite": '43',
 }
-# Un son commun sert tant que la version propre à chaque cas n'est pas enregistrée.
-COMMUN = {'necromancien-dodo': ['necromancien-dodo-fille', 'necromancien-dodo-succube']}
 TAUX = 44100
 NIVEAU = -18.0  # LUFS
 
@@ -108,10 +107,6 @@ def main():
         gain = ecrire(y, dest / sortie)
         print(f'{nom:48} {len(x) / TAUX:5.1f} s -> {len(y) / TAUX:5.1f} s  {gain:+5.1f} dB  {sortie}')
         (fichiers if cle.isdigit() else sons).setdefault(cle, []).append(f'voix/{sortie}')
-    for commun, cles in COMMUN.items():
-        for cle in cles if commun in sons else []:
-            sons.setdefault(cle, sons[commun])
-        sons.pop(commun, None)
     seul = lambda d: {k: v[0] if len(v) == 1 else v for k, v in sorted(d.items())}
     json_ = {'fichiers': seul(fichiers), 'sons': seul(sons)}
     (dest / 'voix.json').write_text(json.dumps(json_, ensure_ascii=False, indent=1) + '\n')
