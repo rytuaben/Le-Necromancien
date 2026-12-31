@@ -670,7 +670,7 @@ export function ecranJeu(vue, selection, { debut, hote = '', rolesBots = null } 
   if (e.type === 'fin') return `${hote}${ecranFin(vue)}`;
   const deNuit = ['nuit', 'resultat', 'intro-oeil'].includes(e.type) || (e.type === 'voix' && e.id && vue.jour < vue.nuit);
   const titre = deNuit ? `Nuit ${vue.nuit}` : `Jour ${vue.jour}`;
-  const corps = e.type === 'intro-oeil' ? ecranIntroOeil(vue, e) : deNuit ? ecranNuit(vue, e, selection) : (e.type === 'voix' ? '' : ecranJour(vue, e, selection, debut));
+  const corps = e.type === 'intro-oeil' ? ecranIntroOeil(vue, e) : deNuit ? ecranNuit(vue, e, selection) : (e.type === 'voix' ? (e.phrase ? `<section class="panneau centre"><p class="grand">${esc(e.phrase)}</p></section>` : '') : ecranJour(vue, e, selection, debut));
   // Pendant le dépouillement, rien ne doit annoncer ma mort avant que ma carte se retourne.
   const suspense = e.type === 'depouillement' && !!vue.moi && e.depouillement?.mort?.joueur === vue.moi.id;
   const mort = vue.moi && !vue.moi.vivant && !deNuit && !suspense ? '<p class="bandeau">Tu es mort : tu peux suivre la partie, mais plus parler ni voter.</p>' : '';

@@ -165,12 +165,13 @@ function etapeDeNuit(partie, cle, options = {}) {
   // Ben (26/12) : au premier réveil de certains rôles, le narrateur explique ce qu'ils font.
   const premiere = !jeu.reveils?.[cle];
   const appeler = (etape) => { jeu.reveils = { ...(jeu.reveils || {}), [cle]: true }; return etape; };
-  if (premiere && ['garde', 'tavernier', 'sorciere', 'savant-fou', 'corbeau', 'aveugle'].includes(cle)) base.voix = [base.voix, sonSeul(`${cle}-suite`)];
+  if (premiere && ['fanatique', 'garde', 'tavernier', 'sorciere', 'savant-fou', 'corbeau', 'aveugle'].includes(cle)) base.voix = [base.voix, sonSeul(`${cle}-suite`)];
   const pause = () => ({ ...base, acteurs: [], factice: true, duree: 5000 + Math.floor(Math.random() * 4000) });
   const autres = (acteur) => vivants(partie).filter((x) => x.token !== acteur.token).map((x) => x.token);
   const tous = () => vivants(partie).map((x) => x.token);
 
   if (cle === 'fanatique') {
+    appeler();
     const fan = jeu.fanatiquesEnAttente.map((t) => j(partie, t)).find((x) => x && x.etat === 'sain');
     jeu.fanatiquesEnAttente = [];
     if (!fan) return pause();
@@ -408,6 +409,7 @@ export function repondre(partie, token, reponse = {}) {
   if (e.type === 'departage' && e.blancPossible && reponse.blanc) {
     e.reponses[token] = null;
     annoncer(partie, 'Le Maire choisit le vote blanc : personne n’est condamné aujourd’hui.');
+    jeu.file.unshift({ type: 'voix', texte: VOTE_BLANC, phrase: 'Le Maire choisit le vote blanc : personne n’est condamné aujourd’hui.', duree: 2000 });
     suivante(partie);
     return { ok: true };
   }
@@ -758,6 +760,10 @@ export const T_RETOURNE_APRES = 5.6;
 export const debutRangDepouillement = (n, r) => 0.3 + (n - 1 - r) * PAS_RANG;
 export const debutPremier = (n) => debutRangDepouillement(n, 0);
 
+// Ben (31/12) : audios 75 et 76, quand le vote ne condamne personne.
+const VOTE_BLANC = 'Le vote blanc l’emporte : personne n’est condamné aujourd’hui.';
+const PAS_D_ACCORD = 'Le village n’a pas réussi à se mettre d’accord : personne n’est condamné aujourd’hui.';
+
 function clotureVote(partie, e, ecoule = false) {
   const jeu = partie.jeu;
   const compte = {};
@@ -802,11 +808,15 @@ function clotureVote(partie, e, ecoule = false) {
     votes: Object.entries(e.reponses).map(([votant, cible]) => ({ votant, cible })),
     duree: Math.round((debutPremier(classement.length) + 16) * 1000), voix: [parole('Voici le résultat du vote.', undefined, jeu.jour === 1 && !e.second ? 'vote-resultat-1' : ecoule && Math.random() < 1 / 3 ? 'vote-ecoule' : null)],
   } : null;
+  let sansCondamne = null;
   if (!enTete.length) {
+    sansCondamne = PAS_D_ACCORD;
     annoncer(partie, 'Personne n’a reçu de vote : personne n’est condamné aujourd’hui.');
   } else if (egaliteTotale) {
+    sansCondamne = PAS_D_ACCORD;
     annoncer(partie, `Égalité entre ${enTete.length} candidats : comme un vote blanc, personne n’est condamné aujourd’hui.`);
   } else if (blancGagne) {
+    sansCondamne = VOTE_BLANC;
     // Ben (25/12) : si le vote blanc l'emporte, on ne tue personne.
     annoncer(partie, 'Le vote blanc l’emporte : personne n’est condamné aujourd’hui.');
   } else if (enTete.length === 1) {
@@ -821,14 +831,19 @@ function clotureVote(partie, e, ecoule = false) {
       if (depouillement) depouillement.secondVote = true;
     } else if (e.second) {
       if (depouillement) depouillement.encoreEgalite = true;
+      sansCondamne = PAS_D_ACCORD;
       annoncer(partie, 'Encore une égalité : personne n’est condamné aujourd’hui.');
     } else if (maire && maire.vivant) {
       jeu.file.unshift({ type: 'departage', acteurs: [maire.token], cibles: joueursEnTete, blancPossible, voix: 'Égalité ! Le Maire doit trancher.',
         consigne: blancPossible ? 'Égalité avec le vote blanc : choisis qui est condamné, ou le vote blanc (personne).' : 'Égalité : choisis qui est condamné.' });
     } else {
+      sansCondamne = PAS_D_ACCORD;
       annoncer(partie, 'Égalité : personne n’est condamné aujourd’hui.');
     }
   }
+  // La voix le dit quand la phrase apparaît sous le podium ; sans aucun vote, il n'y a pas de podium.
+  if (sansCondamne && depouillement) depouillement.voixPlus = { delai: Math.round((debutPremier(classement.length) + 2) * 1000), texte: [parole(sansCondamne)] };
+  else if (sansCondamne) jeu.file.unshift({ type: 'voix', texte: sansCondamne, phrase: sansCondamne, duree: 2000 });
   if (depouillement) jeu.file.unshift(depouillement);
   suivante(partie);
 }
@@ -1000,7 +1015,7 @@ function suivante(partie) {
   if (item.type === 'voix') {
     const er = jeu.ermite && j(partie, jeu.ermite.token);
     const mort = item.lever && (jeu.ctx.morts.length > 0 || !!(er?.vivant && er.etat === 'folie' && jeu.ermite.nuitsAgi >= 2));
-    jeu.courant = nouvelleEtape(jeu, { type: 'voix', acteurs: [], voix: [parole(item.texte, undefined, mort ? 'lever-mort' : item.son)], duree: item.duree });
+    jeu.courant = nouvelleEtape(jeu, { type: 'voix', acteurs: [], voix: [parole(item.texte, undefined, mort ? 'lever-mort' : item.son)], phrase: item.phrase || null, duree: item.duree });
     return;
   }
   if (item.type === 'depouillement' && jeu.file[0]?.type === 'execution') {
@@ -1091,6 +1106,7 @@ export function vueJeu(partie, token) {
       blancPossible: !!e.blancPossible,
       maireElu: e.type === 'maire' ? partie.joueurs.findIndex((x) => x.token === e.joueur) : null,
       egaliteHasard: !!e.egaliteHasard,
+      phrase: e.type === 'voix' ? e.phrase || null : null,
       egalite: e.type === 'departage' ? (e.cibles || []).map((t) => partie.joueurs.findIndex((x) => x.token === t)) : null,
       choixMaire: e.choixMaire ? { egalite: e.choixMaire.egalite.map((t) => partie.joueurs.findIndex((x) => x.token === t)), joueur: partie.joueurs.findIndex((x) => x.token === e.choixMaire.joueur) } : null,
       compte: e.compte || null,

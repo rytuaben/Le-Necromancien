@@ -256,16 +256,51 @@ test('chaque parole sans prénom du narrateur est dans la liste à enregistrer, 
   console.log('paroles jamais entendues en simulation :', absentes.join(' ') || 'aucune');
 });
 
-test('égalité entre plus de trois candidats : personne n’est condamné (Ben, 27/12)', async () => {
-  const H = await import('../js/hote.js');
-  const M = await import('../js/moteur.js');
-  const { choixBot } = await import('../js/bots.js');
-  const { compositionProposee } = await import('../js/roles.js');
-  const p = H.creerPartie('TEST', 'h', 'Ben'); H.fixerBots(p, 9); p.composition = compositionProposee(p.joueurs.length); H.distribuer(p); M.demarrerJeu(p);
-  for (let i = 0; i < 4000 && p.jeu.courant.type !== 'vote'; i++) {
-    const e = p.jeu.courant; const w = (e.acteurs || []).filter((t) => e.reponses[t] === undefined);
-    if (!w.length) { M.avancer(p); continue; } const r = choixBot(p, w[0]); if (r === null) { M.avancer(p); continue; } M.repondre(p, w[0], r);
+// Une partie arrêtée au premier vote. Les bots jouent au hasard : une partie peut finir avant, on en relance une.
+function auPremierVote(n, compo) {
+  for (let essai = 0; essai < 50; essai++) {
+    const p = H.creerPartie('TEST', 'h', 'Ben'); H.fixerBots(p, n); p.composition = compo || compositionProposee(n); H.distribuer(p); M.demarrerJeu(p);
+    for (let i = 0; i < 4000 && !['vote', 'fin'].includes(p.jeu.courant.type); i++) {
+      const e = p.jeu.courant; const w = (e.acteurs || []).filter((t) => e.reponses[t] === undefined);
+      if (!w.length) { M.avancer(p); continue; } const r = choixBot(p, w[0]); if (r === null) { M.avancer(p); continue; } M.repondre(p, w[0], r);
+    }
+    if (p.jeu.courant.type === 'vote') return p;
   }
+  throw new Error('aucun vote atteint');
+}
+
+test('vote sans condamné : 75 si le blanc gagne, 76 si le village n’est pas d’accord (Ben, 31/12)', () => {
+  const texte = (n) => PHRASES.find(([x]) => x === n)[1];
+  // Le blanc gagne : dit après l'arrivée du premier du podium.
+  let p = auPremierVote(9); p.jeu.corbeauCible = null;
+  p.jeu.courant.acteurs.forEach((t) => M.repondre(p, t, { cibles: [], blanc: true }));
+  M.avancer(p);
+  assert.equal(p.jeu.courant.type, 'depouillement');
+  assert.equal(p.jeu.courant.voixPlus.texte[0].dire, texte('75'));
+  // Le Maire tranche pour le blanc.
+  for (let k = 0; k < 50; k++) {
+    p = auPremierVote(9); p.jeu.corbeauCible = null;
+    const maire = p.jeu.maire, a = p.jeu.courant.acteurs.filter((t) => t !== maire);
+    if (!p.joueurs.find((x) => x.token === maire)?.vivant || a.length < 5) continue;
+    M.repondre(p, a[1], { cibles: [a[0]] }); M.repondre(p, a[2], { cibles: [], blanc: true });
+    M.avancer(p); assert.equal(p.jeu.courant.voixPlus, undefined); M.avancer(p);
+    assert.equal(p.jeu.courant.type, 'departage');
+    assert.ok(M.repondre(p, maire, { cibles: [], blanc: true }).ok);
+    break;
+  }
+  assert.equal(p.jeu.courant.voix[0].dire, texte('75'));
+  assert.ok(M.vueJeu(p, 'h').etape.phrase);
+  // Personne n'a voté : pas de podium, une étape le dit.
+  p = auPremierVote(9); p.jeu.corbeauCible = null;
+  M.avancer(p, true);
+  assert.equal(p.jeu.courant.type, 'voix');
+  assert.equal(p.jeu.courant.voix[0].dire, texte('76'));
+  assert.equal(M.vueJeu(p, 'h').etape.phrase, texte('76'));
+  const nuit = p.jeu.nuit; M.avancer(p); assert.equal(p.jeu.nuit, nuit + 1);
+});
+
+test('égalité entre plus de trois candidats : personne n’est condamné (Ben, 27/12)', () => {
+  const p = auPremierVote(9);
   const e = p.jeu.courant; assert.equal(e.type, 'vote');
   const a = e.acteurs; const cibles = a.slice(0, 4);
   // Chacun des 4 premiers reçoit le même nombre de votes (les votants ne votent pas pour eux-mêmes).
@@ -276,6 +311,7 @@ test('égalité entre plus de trois candidats : personne n’est condamné (Ben,
   const dep = p.jeu.courant;
   assert.equal(dep.type, 'depouillement');
   assert.equal(dep.egaliteTotale, true);
+  assert.equal(dep.voixPlus.texte[0].dire, PHRASES.find(([x]) => x === '76')[1]);
   M.avancer(p);
   assert.notEqual(p.jeu.courant.type, 'departage');
   assert.equal(p.joueurs.filter((x) => x.vivant).length, vivantsAvant);
