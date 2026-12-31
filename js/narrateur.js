@@ -1,7 +1,7 @@
 // Voix du narrateur, jouée par le téléphone de l'hôte : enregistrements de Ben, sinon synthèse vocale.
 
-import { PHRASES, normaliser, versionsPermises } from './phrases.js?v=0.11.20';
-import { contexte } from './sons.js?v=0.11.20';
+import { PHRASES, normaliser, versionsPermises } from './phrases.js?v=0.11.21';
+import { contexte } from './sons.js?v=0.11.21';
 
 let voix = null;
 let actif = true;
@@ -103,11 +103,9 @@ function direSynthese(texte) {
 // Les sons propres à un moment du jeu (voir SONS dans phrases.js) sont sous "sons" : { "vote-60": "voix/vote-60.mp3" }.
 const enregistrements = new Map(); // phrase normalisée -> liste d'url
 const sons = new Map(); // clé de SONS -> liste d'url
-let urlIntro = null; // discours d'introduction de Ben : { "intro": "voix/intro.mp3" }
 const manifeste = fetch('voix/voix.json', { cache: 'no-cache' })
   .then((r) => (r.ok ? r.json() : null))
   .then((m) => {
-    if (m && m.intro) urlIntro = m.intro;
     for (const [cle, urls] of Object.entries(m?.sons || {})) sons.set(cle, [urls].flat());
     if (!m || !m.fichiers) return;
     for (const [num, texte] of PHRASES) {
@@ -243,13 +241,6 @@ function enFile(action) {
 
 export function dire(paroles, surSignal) {
   return enFile((numero) => direMaintenant(paroles, numero, surSignal));
-}
-
-// Discours d'introduction (remerciements aux testeurs), joué au lancement si l'hôte l'a activé.
-export async function jouerIntro() {
-  await manifeste;
-  if (!urlIntro) return false;
-  return enFile((numero) => jouer(urlIntro, numero));
 }
 
 export function taire() {

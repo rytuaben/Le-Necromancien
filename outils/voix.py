@@ -85,7 +85,6 @@ def ecrire(y, sortie):
 
 def main():
     dest = Path(__file__).resolve().parent.parent / 'voix'
-    ancien = json.loads((dest / 'voix.json').read_text())
     fichiers, sons, inconnus = {}, {}, []
     sources = [f for d in sys.argv[1:] for f in Path(d).iterdir() if f.suffix.lower() in ('.aac', '.m4a', '.mp3', '.ogg', '.wav')]
     for f in sorted(sources, key=lambda f: f.stem):
@@ -105,7 +104,7 @@ def main():
         print(f'{nom:48} {len(x) / TAUX:5.1f} s -> {len(y) / TAUX:5.1f} s  {gain:+5.1f} dB  {sortie}')
         (fichiers if cle.isdigit() else sons).setdefault(cle, []).append(f'voix/{sortie}')
     seul = lambda d: {k: v[0] if len(v) == 1 else v for k, v in sorted(d.items())}
-    json_ = {**({'intro': ancien['intro']} if ancien.get('intro') else {}), 'fichiers': seul(fichiers), 'sons': seul(sons)}
+    json_ = {'fichiers': seul(fichiers), 'sons': seul(sons)}
     (dest / 'voix.json').write_text(json.dumps(json_, ensure_ascii=False, indent=1) + '\n')
     print('Laissés de côté :', ', '.join(inconnus) or 'aucun')
 
