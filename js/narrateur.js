@@ -1,7 +1,7 @@
 // Voix du narrateur, jouée par le téléphone de l'hôte : enregistrements de Ben, sinon synthèse vocale.
 
-import { PHRASES, normaliser, versionsPermises } from './phrases.js?v=0.11.29';
-import { contexte } from './sons.js?v=0.11.29';
+import { PHRASES, normaliser, versionsPermises } from './phrases.js?v=0.11.30';
+import { contexte } from './sons.js?v=0.11.30';
 
 let voix = null;
 let actif = true;
@@ -19,11 +19,14 @@ export function voixFrancaises() {
 const CLE_VOLUME = 'necro-volume-narrateur';
 const CLE_COMPLETE = 'necro-narration-complete';
 const lireLocal = (cle, defaut) => { try { const v = localStorage.getItem(cle); return v === null ? defaut : v; } catch { return defaut; } };
-let volume = Math.min(1, Math.max(0, Number(lireLocal(CLE_VOLUME, '1')) || 0));
+// Ben (01/01) : le curseur au milieu = volume d'origine ; au-delà, la voix est amplifiée (jusqu'à ×2),
+// pour passer par-dessus la musique qui joue sur le même téléphone.
+const VOLUME_MAX = 2;
+let volume = Math.min(VOLUME_MAX, Math.max(0, Number(lireLocal(CLE_VOLUME, '1')) || 0));
 let complete = lireLocal(CLE_COMPLETE, '1') === '1';
 export const volumeNarrateur = () => volume;
 export function reglerVolume(v) {
-  volume = Math.min(1, Math.max(0, v));
+  volume = Math.min(VOLUME_MAX, Math.max(0, v));
   try { localStorage.setItem(CLE_VOLUME, String(volume)); } catch { /* navigation privée */ }
   if (gainCourant) gainCourant.gain.value = volume;
 }
@@ -109,7 +112,7 @@ function direSynthese(texte) {
     const u = new SpeechSynthesisUtterance(texte);
     u.lang = voix?.lang || 'fr-FR';
     if (voix) u.voice = voix;
-    u.volume = volume;
+    u.volume = Math.min(1, volume);
     u.rate = 0.95;
     u.pitch = 0.9;
     let fini = false;
@@ -172,7 +175,13 @@ async function jouer(url, numero) {
     const gain = c.createGain();
     gain.gain.value = volume;
     source.connect(gain);
-    gain.connect(c.destination);
+    // Au-delà du volume d'origine, un compresseur évite que la voix sature.
+    if (volume > 1) {
+      const comp = c.createDynamicsCompressor();
+      comp.threshold.value = -6; comp.knee.value = 6; comp.ratio.value = 12; comp.attack.value = 0.003; comp.release.value = 0.15;
+      gain.connect(comp);
+      comp.connect(c.destination);
+    } else gain.connect(c.destination);
     gainCourant = gain;
     const finir = () => { if (sourceCourante === source) sourceCourante = null; resolve(true); };
     source.onended = finir;

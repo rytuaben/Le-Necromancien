@@ -1,16 +1,16 @@
-import qrcode from '../vendor/qrcode.mjs?v=0.11.29';
-import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.29';
-import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.29';
-import * as H from './hote.js?v=0.11.29';
-import * as M from './moteur.js?v=0.11.29';
-import { choixBot } from './bots.js?v=0.11.29';
-import { sonMort } from './sons.js?v=0.11.29';
-import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.29';
-import { dire, nuitDuNarrateur, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN, volumeNarrateur, reglerVolume, narrationComplete, choisirNarrationComplete } from './narrateur.js?v=0.11.29';
-import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard, initiales } from './profils.js?v=0.11.29';
-import { activerJouets } from './jouets.js?v=0.11.29';
-import { installerLivret, majLivret } from './livret.js?v=0.11.29';
-import { installerLeger } from './leger.js?v=0.11.29';
+import qrcode from '../vendor/qrcode.mjs?v=0.11.30';
+import { ROLES, ROLE_PAR_ID, imageRole, compositionProposee, compositionAleatoire, variationProfil, PROFILS_COMPO, totalComposition } from './roles.js?v=0.11.30';
+import { nouveauCode, demarrerHote, rejoindre } from './net.js?v=0.11.30';
+import * as H from './hote.js?v=0.11.30';
+import * as M from './moteur.js?v=0.11.30';
+import { choixBot } from './bots.js?v=0.11.30';
+import { sonMort } from './sons.js?v=0.11.30';
+import { ecranJeu, jetonEtat, tableRonde } from './jeu-ui.js?v=0.11.30';
+import { dire, nuitDuNarrateur, taire, debloquerVoix, activerNarrateur, narrateurActif, narrateurDisponible, voixFrancaises, voixActuelle, choisirVoixParNom, VOIX_BEN, volumeNarrateur, reglerVolume, narrationComplete, choisirNarrationComplete } from './narrateur.js?v=0.11.30';
+import { PROFILS, avatar, styleProfil, profilValide, profilAuHasard, initiales } from './profils.js?v=0.11.30';
+import { activerJouets } from './jouets.js?v=0.11.30';
+import { installerLivret, majLivret } from './livret.js?v=0.11.30';
+import { installerLeger } from './leger.js?v=0.11.30';
 
 const $app = document.getElementById('app');
 
@@ -299,7 +299,7 @@ function choixVoix() {
 }
 
 function curseurVolume() {
-  return `<div class="ligne volume-narrateur"><label for="volume-narrateur">Volume</label><input id="volume-narrateur" type="range" min="0" max="100" step="5" value="${Math.round(volumeNarrateur() * 100)}" aria-label="Volume du narrateur"></div>`;
+  return `<div class="ligne volume-narrateur"><label for="volume-narrateur">Volume</label><input id="volume-narrateur" type="range" min="0" max="200" step="5" value="${Math.round(volumeNarrateur() * 100)}" aria-label="Volume du narrateur"></div>`;
 }
 
 const minuterieContinuer = { id: null };
@@ -703,7 +703,7 @@ function vueJoueur() {
   `;
 }
 
-const VERSION = '0.11.29';
+const VERSION = '0.11.30';
 
 function render() {
   let html;
