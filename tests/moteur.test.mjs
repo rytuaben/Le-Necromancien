@@ -345,9 +345,10 @@ test('un joueur commence infecté (jamais Fille de joie, Ermite ni Sorcière) ; 
 });
 
 test('sans Maire : pas d’élection, une égalité mène à un second vote entre les ex aequo', () => {
+  let vu = false;
+  for (let essai = 0; essai < 30 && !vu; essai++) {
   const p = H.creerPartie('T', 'h', 'Ben'); H.fixerBots(p, 6); p.composition = compositionProposee(6); H.distribuer(p);
   M.demarrerJeu(p, { maire: false });
-  let vu = false;
   for (let i = 0; i < 4000 && !p.jeu.vainqueur; i++) {
     const e = p.jeu.courant;
     assert.notEqual(e.type, 'election');
@@ -373,6 +374,7 @@ test('sans Maire : pas d’élection, une égalité mène à un second vote entr
     const w = (e.acteurs || []).filter((t) => e.reponses[t] === undefined);
     if (!w.length) { M.avancer(p); continue; }
     const r = choixBot(p, w[0]); if (r === null) { M.avancer(p); continue; } M.repondre(p, w[0], r);
+  }
   }
   assert.ok(vu, 'second vote atteint');
 });

@@ -77,6 +77,7 @@ export const PHRASES = [
   ['74', 'Cette personne était en folie.'],
   ['75', 'Le vote blanc l’emporte : personne n’est condamné aujourd’hui.'],
   ['76', 'Le village n’a pas réussi à se mettre d’accord : personne n’est condamné aujourd’hui.'],
+  ['77', 'Égalité ! Le village vote à nouveau pour son Maire, seulement entre les joueurs à égalité.'],
 ];
 
 // Enregistrements de Ben propres à un moment du jeu. Sans fichier, la phrase numérotée habituelle est

@@ -542,7 +542,7 @@ body[data-ambiance="nuit"] .panneau { background-color: rgba(18, 22, 38, 0.92); 
 .oeil.mort[data-blanc="mort-infecte"] .iris { fill: #b4b8a6; }
 
 /* Écran de fin : qui était qui */
-.recap-grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; }
+.recap-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
 .recap-joueur { display: flex; flex-direction: column; align-items: center; text-align: center; opacity: 0; animation: apparait .5s ease both; }
 .recap-joueur { animation-delay: calc(var(--i, 0) * 0.12s + .3s); }
 .recap-carte { position: relative; width: 100%; aspect-ratio: 1; }
@@ -863,3 +863,13 @@ img.dos-jeton { background: none; border: none; object-fit: contain; }
 .volume-narrateur input[type="range"] { flex: 1; min-width: 80px; accent-color: var(--parchemin); padding: 0; border: 0; background: none; }
 .barre-hote .volume-narrateur { flex: 1; }
 .barre-hote .volume-narrateur label { display: none; }
+/* Retours du 01/01 : « Qui était qui » à taille égale, cause de la mort, journal par période,
+   étape de la nuit en cours, avertissements de la vérification. */
+.recap-nom, .recap-role { overflow-wrap: anywhere; max-width: 100%; }
+.recap-mort { font-size: .72rem; color: var(--doux); line-height: 1.25; margin-top: 3px; font-style: italic; overflow-wrap: anywhere; }
+.journal-periode { margin-top: 10px; }
+.journal-periode .titre-periode { margin: 0 0 4px; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--parchemin); }
+.journal-periode.nuit .titre-periode { color: #9fb4e0; }
+.journal-periode ul { margin: 0; padding-left: 18px; }
+.etape-nuit { text-align: center; margin: 4px 0 0; font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; color: #9fb4e0; opacity: .85; }
+.avertissement-nuit { margin: 10px 0 0; padding: 8px 10px; border: 1px solid rgba(255, 217, 180, .35); border-radius: 10px; color: #ffd9b4; font-size: .92rem; }

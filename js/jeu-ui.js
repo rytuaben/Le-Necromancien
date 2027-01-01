@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.29';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.29';
-import { avatar } from './profils.js?v=0.11.29';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.30';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.30';
+import { avatar } from './profils.js?v=0.11.30';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -160,15 +160,18 @@ function ecranNuit(vue, etape, selection) {
   teinteOeil = vue.moi?.role === 'necromancien' ? 'necro' : vue.moi?.etat || 'sain';
   // L'œil ne s'ouvre qu'une fois que le narrateur a appelé le rôle (debut est fixé après la voix).
   if (etape.type === 'nuit' && !etape.debut && !(vue.moi && !vue.moi.vivant)) {
-    return placeOeil('ferme', vue.moi?.etat) + ecranNuitCorps(vue, { ...etape, monTour: false, verifie: false, ouvreLesYeux: false, observateur: false }, selection);
+    return etapeDeNuit(etape) + placeOeil('ferme', vue.moi?.etat) + ecranNuitCorps(vue, { ...etape, monTour: false, verifie: false, ouvreLesYeux: false, observateur: false }, selection);
   }
   const yeuxOuverts = etape.monTour || etape.ouvreLesYeux || (etape.observateur && etape.texte);
   // La Fille de joie saine peut espionner pendant le tour du Nécromancien : l'œil s'entrouvre.
   const espionne = !yeuxOuverts && vue.moi?.vivant && vue.moi.role === 'fille-de-joie' && vue.moi.etat === 'sain' && etape.role === 'necromancien';
   // Ben : un mort a un œil mi-clos, iris pâle, sans pupille.
-  if (vue.moi && !vue.moi.vivant) return placeOeil('mort', 'mort') + ecranNuitCorps(vue, etape, selection);
-  return placeOeil(yeuxOuverts ? 'ouvert' : espionne ? 'entrouvert' : 'ferme', vue.moi?.etat) + (yeuxOuverts ? monEtat(vue, etape) : '') + ecranNuitCorps(vue, etape, selection);
+  if (vue.moi && !vue.moi.vivant) return placeOeil('mort', 'mort') + etapeDeNuit(etape) + ecranNuitCorps(vue, etape, selection);
+  return etapeDeNuit(etape) + placeOeil(yeuxOuverts ? 'ouvert' : espionne ? 'entrouvert' : 'ferme', vue.moi?.etat) + (yeuxOuverts ? monEtat(vue, etape) : '') + ecranNuitCorps(vue, etape, selection);
 }
+
+// Ben (01/01) : une phrase dit l'étape de la nuit en cours (le narrateur l'annonce de toute façon).
+const etapeDeNuit = (etape) => (etape.etapeNuit ? `<p class="etape-nuit">${esc(etape.etapeNuit)}</p>` : '');
 
 // Quand on ouvre les yeux la nuit, on voit tout de suite son jeton d'état : on sait dans quel camp on est.
 export function jetonEtat(role, etat) {
@@ -198,6 +201,8 @@ function ecranNuitCorps(vue, etape, selection) {
       <section class="panneau centre">
         <p class="grand">Regarde ton état, garde la tête baissée.</p>
         <p class="note">Cache ton écran contre toi.</p>
+        ${vue.moi?.etat === 'folie' ? '<p class="avertissement-nuit">Tu es en folie, mais tu n’es pas infecté : ne te réveille pas avec les infectés.</p>' : ''}
+        ${vue.moi?.role === 'fille-de-joie' && vue.moi.etat === 'sain' ? '<p class="avertissement-nuit">Tu es saine : ne te réveille pas avec les infectés. Tu peux seulement entrouvrir les yeux pour les espionner.</p>' : ''}
         <button class="btn" data-action="vu">J'ai pris conscience de mon état</button>
       </section>`;
   }
@@ -500,6 +505,32 @@ function ecranChoixMaire(vue, etape) {
     </section>`;
 }
 
+// Ben (01/01) : le journal classé par nuit et par jour, plutôt qu'une simple liste.
+function journalParPeriode(journal) {
+  const groupes = [];
+  for (const l of journal) {
+    const periode = l.periode || (l.jour < l.nuit ? 'nuit' : 'jour');
+    const n = l.n ?? (periode === 'nuit' ? l.nuit : l.jour);
+    const titre = `${periode === 'nuit' ? 'Nuit' : 'Jour'} ${n}`;
+    const dernier = groupes[groupes.length - 1];
+    if (dernier && dernier.titre === titre) dernier.lignes.push(l.texte);
+    else groupes.push({ titre, periode, lignes: [l.texte] });
+  }
+  return groupes.map((g) => `<div class="journal-periode ${g.periode}"><p class="titre-periode">${g.titre}</p><ul>${g.lignes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>`).join('');
+}
+
+// Ben (01/01) : qui a voté pour qui à l'élection du Maire.
+function detailVotesElection(vue, votes, d = null) {
+  if (!votes?.length) return '';
+  const groupes = new Map();
+  for (const v of votes) { if (v.cible < 0) continue; if (!groupes.has(v.cible)) groupes.set(v.cible, []); groupes.get(v.cible).push(v.votant); }
+  const moi = vue.moi?.id;
+  const nomDe = (id) => (id === moi ? 'toi' : esc(vue.joueurs[id]?.nom || '?'));
+  const lignes = [...groupes].sort((a, b) => b[1].length - a[1].length).map(([cible, ids]) =>
+    `<li><strong>${cible === moi ? 'Toi' : esc(vue.joueurs[cible].nom)}</strong> (${ids.length}) : ${ids.map(nomDe).join(', ')}</li>`).join('');
+  return `<div class="autres-votes" ${d !== null ? `style="--d:${d}s"` : 'style="--d:0s"'}><p class="titre-rang">Détail des votes</p><ul>${lignes}</ul></div>`;
+}
+
 // Élection du Maire (Ben, 25/12) : la carte de l'élu quitte sa place, vient au centre de la table
 // et grandit, puis le texte apparaît.
 function ecranMaire(vue, etape) {
@@ -520,7 +551,8 @@ function ecranMaire(vue, etape) {
       <h2>Le Maire</h2>
       <div class="decouverte">${table}</div>
       ${pret ? `<p class="grand annonce-vote" style="--d:1.6s">${elu === moi ? 'Tu es' : `<strong>${esc(j.nom)}</strong> est`} ${elu === moi ? 'le Maire du village' : `${j.pronom === 'elle' ? 'la' : 'le'} Maire du village`}.</p>
-      ${etape.egaliteHasard ? '<p class="note annonce-vote" style="--d:2.2s">Égalité départagée au hasard.</p>' : ''}` : ''}
+      ${etape.egaliteHasard ? '<p class="note annonce-vote" style="--d:2.2s">Égalité départagée au hasard.</p>' : ''}
+      ${detailVotesElection(vue, etape.votesElection, 2.6)}` : ''}
     </section>`;
 }
 
@@ -565,7 +597,8 @@ function ecranJour(vue, etape, selection, debut) {
       </section>`;
   }
   if (etape.type === 'vote' || etape.type === 'election') {
-    const titre = etape.type === 'election' ? 'Élection du Maire' : etape.second ? 'Second vote' : 'Vote du village';
+    const titre = etape.type === 'election' ? (etape.second ? 'Élection du Maire : second tour' : 'Élection du Maire') : etape.second ? 'Second vote' : 'Vote du village';
+    const premierTour = etape.type === 'election' && etape.second ? detailVotesElection(vue, etape.votesElection) : '';
     if (etape.monTour) {
       const dejaVote = (etape.monVote !== null && etape.monVote !== undefined) || etape.monVoteBlanc;
       const blanc = etape.type === 'vote'
@@ -581,6 +614,7 @@ function ecranJour(vue, etape, selection, debut) {
           ${listeCibles(vue, etape.cibles, selection, 1, etape.monVote, null, null, blanc)}
           <button class="btn" data-action="valider" ${pret ? '' : 'disabled'}>${dejaVote ? 'Changer mon vote' : 'Voter'}</button>
           ${etape.type === 'vote' ? `<p class="note centre">${etape.votants} / ${etape.total} ont voté</p>` : ''}
+          ${premierTour}
         </section>`;
     }
     return `
@@ -590,6 +624,7 @@ function ecranJour(vue, etape, selection, debut) {
         <p>${moi?.vivant ? 'Ton vote est enregistré.' : 'Les vivants votent.'}</p>
         <p class="grand">${etape.votants} / ${etape.total} votes</p>
         ${listeCibles(vue, [], selection, 0)}
+        ${premierTour}
       </section>`;
   }
   if (etape.type === 'servante' && etape.choixMaire) {
@@ -657,6 +692,7 @@ function ecranFin(vue) {
             </div>
             <span class="recap-nom">${esc(j.nom)}</span>
             <span class="recap-role">${esc(j.roleRevele || '')}${j.vivant ? '' : ' · mort'}</span>
+            ${j.mort ? `<span class="recap-mort">${esc(j.mort)}</span>` : ''}
           </div>`;
         }).join('')}
       </div>
@@ -682,7 +718,7 @@ export function ecranJeu(vue, selection, { debut, hote = '', rolesBots = null } 
     ${mort}
     ${corps}
     ${!deNuit || (vue.moi && !vue.moi.vivant) ? `<section class="panneau"><h2>Le village</h2>${listeVillage(vue, { rolesBots })}</section>` : ''}
-    ${vue.journal?.length && !deNuit ? `<details class="panneau journal"><summary>Journal de la partie</summary><ul>${vue.journal.map((l) => `<li>${esc(l.texte)}</li>`).join('')}</ul></details>` : ''}
+    ${vue.journal?.length && !deNuit ? `<details class="panneau journal"><summary>Journal de la partie</summary>${journalParPeriode(vue.journal)}</details>` : ''}
     ${maCarte(suspense ? { ...vue, moi: { ...vue.moi, vivant: true } } : vue)}
   `;
 }

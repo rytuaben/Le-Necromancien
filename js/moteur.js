@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.11.29';
+import { ROLE_PAR_ID } from './roles.js?v=0.11.30';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -91,7 +91,8 @@ export function demarrerJeu(partie, reglages = {}) {
   };
   // Ben (27/12) : un joueur pris au hasard commence la partie déjà infecté (jamais la Fille de joie,
   // l'Ermite ni la Sorcière) ; en échange, le Nécromancien n'infecte qu'une personne la première nuit.
-  if (partie.jeu.reglages.infecteAuDepart) {
+  // Ben (01/01) : seulement à partir de 8 joueurs ; en dessous, tout le monde commence sain.
+  if (partie.jeu.reglages.infecteAuDepart && partie.joueurs.length >= 8) {
     const exclus = ['necromancien', 'fille-de-joie', 'ermite', 'sorciere'];
     const pool = partie.joueurs.filter((x) => !exclus.includes(x.role));
     if (pool.length) {
@@ -230,7 +231,7 @@ function etapeDeNuit(partie, cle, options = {}) {
     case 'aveugle':
       return { ...base, acteurs: [acteur.token], cibles: autres(acteur), nb: 1, consigne: 'Choisis un joueur : tu découvriras son état.' };
     case 'necromancien': {
-      const nb = jeu.nuit === 1 && !jeu.reglages.infecteAuDepart ? 2 : 1;
+      const nb = jeu.nuit === 1 && !jeu.infecteDepart ? 2 : 1;
       const cibles = vivants(partie).filter((x) => x.token !== acteur.token && x.etat === 'sain').map((x) => x.token);
       const succube = partie.joueurs.find((x) => x.vivant && x.role === 'fille-de-joie' && x.etat === 'infecte');
       // Ben (26/12) : au premier réveil, rappel que la Fille de joie peut espionner ; on lui dit ensuite de refermer les yeux.
@@ -333,6 +334,11 @@ function soigner(partie, token) {
 // Toute mort passe par ici : si le Nécromancien meurt, sa Succube reprend aussitôt son rôle.
 function mourir(partie, x, cause = null, par = null) {
   x.vivant = false;
+  // Ben (01/01) : pour « Qui était qui » : quand et comment chacun est mort.
+  const jeu = partie.jeu;
+  const deNuit = !!jeu.enMatin || jeu.file.some((it) => it.type === 'matin');
+  const acteur = par || (deNuit && jeu.courant?.acteurs?.length === 1 ? jeu.courant.acteurs[0] : null);
+  x.mort = { cause, par: acteur, role: acteur ? j(partie, acteur)?.role : null, periode: deNuit ? 'nuit' : 'jour', n: deNuit ? jeu.nuit : jeu.jour };
   if (x.role === 'necromancien') {
     // Pour l'écran de fin : comment le (dernier) Nécromancien est mort.
     partie.jeu.mortNecro = { token: x.token, cause, par };
@@ -561,7 +567,9 @@ function finirNuit(partie) {
 function annoncer(partie, texte, voix = texte) {
   partie.jeu.annonces.push(texte);
   (partie.jeu.paroles ||= []).push(...[voix].flat());
-  partie.jeu.journal.push({ nuit: partie.jeu.nuit, jour: partie.jeu.jour, texte });
+  const jeu = partie.jeu;
+  const deNuit = !!jeu.enMatin || jeu.file.some((it) => it.type === 'matin');
+  jeu.journal.push({ nuit: jeu.nuit, jour: jeu.jour, periode: deNuit ? 'nuit' : 'jour', n: deNuit ? jeu.nuit : jeu.jour, texte });
 }
 
 // Accords selon le pronom choisi par le joueur (Ben : « il » ou « elle »).
@@ -723,6 +731,27 @@ export function verifierVictoire(partie) {
   return jeu.vainqueur;
 }
 
+// Ben (01/01) : « mort la nuit 2, empoisonné par Didine (Sorcière) ».
+function texteMort(partie, x) {
+  const m = x.mort;
+  const f = fem(x);
+  const par = m.par && j(partie, m.par);
+  const qui = par ? `${par.nom} (${ROLE_NOM[m.role] || nomRole(par)})` : null;
+  const comment = {
+    vote: `condamné${f} par le village`,
+    empoisonne: `empoisonné${f}${qui ? ` par ${qui}` : ' par la Sorcière'}`,
+    decapite: `décapité${f}${qui ? ` par ${qui}` : ' par l’Ermite'}`,
+    desintegre: `désintégré${f}${qui ? ` par ${qui}` : ' par le Savant Fou'}`,
+    overdose: `mort${f} d’une overdose${qui ? `, à cause de ${qui}` : ''}`,
+    emporte: `emporté${f} dans la tombe${qui ? ` par ${qui}` : ' par le Fanatique'}`,
+    epuisement: `mort${f} d’épuisement`,
+  }[m.cause] || `mort${f}`;
+  const quand = m.periode === 'nuit' ? `nuit ${m.n}` : `jour ${m.n}`;
+  return `${comment[0].toUpperCase()}${comment.slice(1)}, ${quand}.`;
+}
+const ROLE_NOM = { villageois: 'Villageois', necromancien: 'Nécromancien', sorciere: 'Sorcière', tavernier: 'Tavernier', aveugle: 'Aveugle',
+  'savant-fou': 'Savant Fou', fanatique: 'Fanatique', ermite: 'Ermite', 'fille-de-joie': 'Fille de joie', corbeau: 'Corbeau', garde: 'Garde', servante: 'Servante' };
+
 // ------------------------------------------------------------------ Jour
 
 function etapeVote(partie, type) {
@@ -778,12 +807,21 @@ function clotureVote(partie, e, ecoule = false) {
   const max = Math.max(0, ...Object.values(compte));
   const tetes = Object.keys(compte).filter((t) => compte[t] === max);
   if (e.type === 'election') {
+    // Ben (01/01) : à égalité, on revote une fois entre les ex aequo ; ensuite, le hasard départage.
+    if (tetes.length > 1 && !e.second) {
+      const noms = tetes.map((t) => j(partie, t).nom);
+      const liste = `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`;
+      jeu.file.unshift({ type: 'second-election', candidats: tetes, liste, votesPrecedents: Object.entries(e.reponses).map(([votant, cible]) => ({ votant, cible })) });
+      suivante(partie);
+      return;
+    }
     const pool = tetes.length ? tetes : e.cibles;
     const elu = pool.length === 1 ? pool[0] : pool[Math.floor(Math.random() * pool.length)];
     jeu.maire = elu;
     annoncer(partie, `${j(partie, elu).nom} est élu${fem(j(partie, elu))} Maire${pool.length > 1 ? ' (égalité départagée au hasard)' : ''}.`);
     // Ben (25/12) : la carte de l'élu vient au centre de la table, grandit, et on l'annonce.
-    jeu.file.unshift({ type: 'maire', acteurs: [], joueur: elu, egaliteHasard: pool.length > 1, duree: 6500,
+    jeu.file.unshift({ type: 'maire', acteurs: [], joueur: elu, egaliteHasard: pool.length > 1, duree: 9000,
+      votes: Object.entries(e.reponses).map(([votant, cible]) => ({ votant, cible })),
       voixPlus: { delai: 1500, texte: [parole('Le village a un nouveau Maire.', `${j(partie, elu).nom} est élu${fem(j(partie, elu))} Maire du village.`)] } });
     suivante(partie);
     return;
@@ -970,9 +1008,12 @@ function suivante(partie) {
     return;
   }
   if (item.type === 'matin') {
+    jeu.enMatin = true;
     preparerMatin(partie);
+    jeu.enMatin = false;
     if (verifierVictoire(partie)) return suivante(partie);
-    jeu.courant = nouvelleEtape(jeu, { type: 'matin', acteurs: [], annonces: [...jeu.annonces], voix: [...(jeu.paroles || jeu.annonces)] });
+    // Ben (01/01) : le matin passe tout seul au vote, sans attendre l'hôte (4 s après les annonces).
+    jeu.courant = nouvelleEtape(jeu, { type: 'matin', acteurs: [], annonces: [...jeu.annonces], voix: [...(jeu.paroles || jeu.annonces)], duree: 4000 });
     // Puis la journée : élection du Maire le premier jour, débat, vote.
     const jour = [];
     if (jeu.jour === 1 && !jeu.maire && jeu.reglages.maire !== false) jour.push({ type: 'election' });
@@ -984,6 +1025,20 @@ function suivante(partie) {
     jeu.annonces = [];
     jeu.paroles = [];
     jeu.courant = nouvelleEtape(jeu, etapeVote(partie, item.type));
+    return;
+  }
+  if (item.type === 'second-election') {
+    jeu.annonces = [];
+    jeu.paroles = [];
+    const candidats = item.candidats.filter((t) => j(partie, t)?.vivant);
+    jeu.courant = nouvelleEtape(jeu, {
+      ...etapeVote(partie, 'election'),
+      second: true,
+      cibles: candidats,
+      votesPrecedents: item.votesPrecedents,
+      voix: parole('Égalité ! Le village vote à nouveau pour son Maire, seulement entre les joueurs à égalité.', `Égalité ! Le village vote à nouveau pour son Maire, entre ${item.liste}.`),
+      consigne: `Égalité : vote à nouveau pour le Maire, seulement entre ${item.liste}.`,
+    });
     return;
   }
   if (item.type === 'second-vote') {
@@ -1080,9 +1135,11 @@ export function vueJeu(partie, token) {
       pronom: x.pronom || 'il',
       vivant: vivantVu(x),
       estMaire: jeu.maire === x.token,
-      roleRevele: x.revele || jeu.vainqueur ? nomRole(x) : null,
-      carteRevelee: x.revele || jeu.vainqueur ? carteDe(x) : null,
-      etatRevele: jeu.vainqueur || (x.revele && jeu.reglages.revelerEtatALaMort) ? x.etat : null,
+      // Ben (01/01) : un mort pas encore annoncé ne montre ni sa carte ni son état autour de la table.
+      roleRevele: jeu.vainqueur || (x.revele && !mortsCaches.has(x.token)) ? nomRole(x) : null,
+      carteRevelee: jeu.vainqueur || (x.revele && !mortsCaches.has(x.token)) ? carteDe(x) : null,
+      etatRevele: jeu.vainqueur || (x.revele && !mortsCaches.has(x.token) && jeu.reglages.revelerEtatALaMort) ? x.etat : null,
+      mort: jeu.vainqueur && x.mort ? texteMort(partie, x) : null,
     })),
     moi: moi ? {
       id: partie.joueurs.indexOf(moi),
@@ -1108,6 +1165,9 @@ export function vueJeu(partie, token) {
       commentNecro: e.commentNecro || null,
       blancPossible: !!e.blancPossible,
       maireElu: e.type === 'maire' ? partie.joueurs.findIndex((x) => x.token === e.joueur) : null,
+      // Ben (01/01) : qui a voté pour qui à l'élection du Maire.
+      votesElection: (e.type === 'maire' ? e.votes : e.type === 'election' ? e.votesPrecedents : null)?.map((v) => ({ votant: partie.joueurs.findIndex((x) => x.token === v.votant), cible: partie.joueurs.findIndex((x) => x.token === v.cible) })) || null,
+      etapeNuit: ['nuit', 'resultat'].includes(e.type) ? (e.verification ? 'Chacun découvre son état' : e.infectes ? 'Réveil des infectés' : e.role && DE_ROLE[e.role] ? `Tour ${DE_ROLE[e.role]}` : null) : null,
       egaliteHasard: !!e.egaliteHasard,
       phrase: e.type === 'voix' ? e.phrase || null : null,
       egalite: e.type === 'departage' ? (e.cibles || []).map((t) => partie.joueurs.findIndex((x) => x.token === t)) : null,
@@ -1153,7 +1213,7 @@ export function vueJeu(partie, token) {
           jetonVivant: e.etat ? (e.carte === 'ermite' ? (e.etat === 'folie' ? 'ermite-folie' : 'ermite-sain') : (e.etat === 'infecte' ? 'etat-infecte' : 'etat-sain')) : null,
       } : null,
     } : null,
-    journal: jeu.journal.slice(-30),
+    journal: jeu.journal.slice(-80),
   };
   if (e && monTour) {
     const ids = (liste) => (liste || []).map((t) => partie.joueurs.findIndex((x) => x.token === t));
