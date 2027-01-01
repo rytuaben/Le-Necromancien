@@ -7,7 +7,7 @@
 //   - avancer(partie) quand l'hôte passe une étape sans action (pause, annonces, débat…).
 // Tout est sérialisable en JSON : la partie survit à un rechargement de l'hôte.
 
-import { ROLE_PAR_ID } from './roles.js?v=0.11.30';
+import { ROLE_PAR_ID } from './roles.js?v=0.11.31';
 
 export const REGLAGES_PAR_DEFAUT = {
   gardeToutesAttaques: true, // Ben : le Garde bloque toutes les attaques (sinon une seule)
@@ -231,7 +231,8 @@ function etapeDeNuit(partie, cle, options = {}) {
     case 'aveugle':
       return { ...base, acteurs: [acteur.token], cibles: autres(acteur), nb: 1, consigne: 'Choisis un joueur : tu découvriras son état.' };
     case 'necromancien': {
-      const nb = jeu.nuit === 1 && !jeu.infecteDepart ? 2 : 1;
+      // Ben (01/01) : une seule infection la 1re nuit, même sans infecté au départ (2 seulement si le réglage est coupé).
+      const nb = jeu.nuit === 1 && jeu.reglages.infecteAuDepart === false ? 2 : 1;
       const cibles = vivants(partie).filter((x) => x.token !== acteur.token && x.etat === 'sain').map((x) => x.token);
       const succube = partie.joueurs.find((x) => x.vivant && x.role === 'fille-de-joie' && x.etat === 'infecte');
       // Ben (26/12) : au premier réveil, rappel que la Fille de joie peut espionner ; on lui dit ensuite de refermer les yeux.
