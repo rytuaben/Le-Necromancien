@@ -1,9 +1,9 @@
 // Écrans de la partie (nuit, matin, débat, votes, fin), pour chaque joueur.
 // Ne fait qu'afficher la vue envoyée par l'hôte ; les clics passent par app.js (data-action).
 
-import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.30';
-import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.30';
-import { avatar } from './profils.js?v=0.11.30';
+import { imageRole, ROLE_PAR_ID } from './roles.js?v=0.11.31';
+import { debutPremier, debutRangDepouillement, PAS_RANG, T_RETOURNE_APRES } from './moteur.js?v=0.11.31';
+import { avatar } from './profils.js?v=0.11.31';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jeton = (nom) => `jetons/${nom}.webp`;
@@ -202,7 +202,7 @@ function ecranNuitCorps(vue, etape, selection) {
         <p class="grand">Regarde ton état, garde la tête baissée.</p>
         <p class="note">Cache ton écran contre toi.</p>
         ${vue.moi?.etat === 'folie' ? '<p class="avertissement-nuit">Tu es en folie, mais tu n’es pas infecté : ne te réveille pas avec les infectés.</p>' : ''}
-        ${vue.moi?.role === 'fille-de-joie' && vue.moi.etat === 'sain' ? '<p class="avertissement-nuit">Tu es saine : ne te réveille pas avec les infectés. Tu peux seulement entrouvrir les yeux pour les espionner.</p>' : ''}
+        ${vue.moi?.role === 'fille-de-joie' && vue.moi.etat === 'sain' ? '<p class="avertissement-nuit">Tu es saine : ne te réveille pas avec les infectés. Tu peux seulement entrouvrir les yeux pendant le tour du Nécromancien pour l\'espionner.</p>' : ''}
         <button class="btn" data-action="vu">J'ai pris conscience de mon état</button>
       </section>`;
   }
